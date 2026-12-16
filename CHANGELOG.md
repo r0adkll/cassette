@@ -40,8 +40,22 @@ All notable changes to Cassette are documented here. The format follows
   the background scan heard and which bike and system it's on, or that it's on none; say why a
   Bluetooth read failed; and say when each scan started and how it ended.
 
+- Shifts over time: a component whose count really moves (a rear derailleur's shifts, a dropper's
+  drops) shows them as bars under its battery line, daily over 30 days and weekly over 90 days and a
+  year, with its count over the range and since the last charge. A count that never moves, like
+  the Red front derailleur's fixed 2,000, says so instead of drawing a chart. History starts with
+  this version.
+- Rides: Cassette notices when the bike stays awake for 10 minutes or more and shifts, drops or
+  pedals, and keeps it as a ride: when, how long, the shifts and drops, and each component's battery
+  before and after. The bike screen's Rides panel shows the last ride and this month's riding by
+  day, and opens every ride by month; a ride's page shows when the bike went quiet mid-ride. There's
+  no distance, speed or route.
+- Diagnostics lists the last two weeks of awake stretches, rides or not, and why each isn't one.
+
 ### Changed
 
+- The component screen's battery chart runs on a time axis, with rides shaded behind it over 30
+  days.
 - [Android] The widget's settings split in two on a phone on its side, an open foldable and a
   tablet, as the app's screens do.
 

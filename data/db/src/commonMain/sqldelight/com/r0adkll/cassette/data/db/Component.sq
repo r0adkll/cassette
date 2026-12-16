@@ -69,3 +69,7 @@ DELETE FROM component WHERE bike_id = :bikeId AND hub_serial = :hubSerial;
 markMissingRemoved:
 UPDATE component SET removed_at = :at
 WHERE bike_id = :bikeId AND removed_at IS NULL AND coalesce(last_seen_at, added_at) < :cutoff;
+
+-- Every component the bike has had, removed ones included (a past ride names them).
+selectAllForBike:
+SELECT * FROM component WHERE bike_id = ? ORDER BY id;

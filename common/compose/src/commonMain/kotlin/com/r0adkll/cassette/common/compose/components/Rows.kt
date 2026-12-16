@@ -317,9 +317,9 @@ private fun thickFill(tone: StatusTone) =
     }
   }
 
-/** A labelled value in the component screen's stat grid. */
+/** A labelled value in the component screen's stat grid; [detail] is a small line under it. */
 @Composable
-fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
+fun StatCell(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null) {
   Panel(modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(
@@ -333,6 +333,9 @@ fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
           CassetteTheme.type.numeral.copy(fontSize = CassetteTheme.type.numeral.fontSize * 0.75f),
         color = CassetteTheme.colors.text,
       )
+      detail?.let {
+        Text(it, style = CassetteTheme.type.bodySmall, color = CassetteTheme.colors.muted)
+      }
     }
   }
 }

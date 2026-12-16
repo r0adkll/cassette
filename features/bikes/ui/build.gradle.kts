@@ -8,6 +8,7 @@ kotlin {
       implementation(project(":features:capture:api"))
       api(project(":features:settings:api"))
       implementation(libs.navigationevent.compose)
+      implementation(libs.kotlinx.datetime)
     }
     commonTest.dependencies { implementation(project(":features:settings:test")) }
     // Renders screens to PNG for review without a device (build/screens/).

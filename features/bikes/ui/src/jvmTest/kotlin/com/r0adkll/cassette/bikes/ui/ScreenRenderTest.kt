@@ -24,23 +24,32 @@ import com.r0adkll.cassette.bikes.ui.add.KnownSystem
 import com.r0adkll.cassette.bikes.ui.add.MeterRow
 import com.r0adkll.cassette.bikes.ui.add.WakeAndFound
 import com.r0adkll.cassette.bikes.ui.add.WideAddBike
-import com.r0adkll.cassette.bikes.ui.component.ComponentDetailModel
 import com.r0adkll.cassette.bikes.ui.component.ComponentUi
 import com.r0adkll.cassette.bikes.ui.component.ComponentUiState
 import com.r0adkll.cassette.bikes.ui.component.HistoryRange
+import com.r0adkll.cassette.bikes.ui.component.toModel
 import com.r0adkll.cassette.bikes.ui.picker.BikeOption
 import com.r0adkll.cassette.bikes.ui.picker.BikePicker
 import com.r0adkll.cassette.bikes.ui.picker.ComponentOption
 import com.r0adkll.cassette.bikes.ui.picker.ComponentPicker
+import com.r0adkll.cassette.bikes.ui.rides.RideUi
+import com.r0adkll.cassette.bikes.ui.rides.RideUiState
+import com.r0adkll.cassette.bikes.ui.rides.RidesUi
+import com.r0adkll.cassette.bikes.ui.rides.RidesUiState
+import com.r0adkll.cassette.bikes.ui.rides.toModel
+import com.r0adkll.cassette.bikes.ui.rides.toPanel
+import com.r0adkll.cassette.bikes.ui.rides.toRides
 import com.r0adkll.cassette.common.compose.LocalScreenLayout
 import com.r0adkll.cassette.common.compose.SizeClasses
 import com.r0adkll.cassette.common.compose.currentScreenLayout
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
 import com.r0adkll.cassette.common.compose.theme.StatusTone
+import com.r0adkll.cassette.core.BikeSession
 import com.r0adkll.cassette.core.BikeType
 import com.r0adkll.cassette.settings.api.Tip
 import java.io.File
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
 import org.jetbrains.skia.EncodedImageFormat
 
 /** Renders the add-bike steps to `build/screens/`, light and dark, for review without a device. */
@@ -616,6 +625,52 @@ class ScreenRenderTest {
     }
   }
 
+  /**
+   * Rides (decision 0030): the list, a ride, and the component screens' charts, at every size. The
+   * list opens a ride beside it on a fold and a tablet.
+   */
+  @Test
+  fun rides() {
+    val f = RideFixtures
+    val rides = f.all.toRides(f.bike.name, f.byId, f.now, f.zone)
+    val ride = f.session(f.longRide).toModel(f.now, f.zone)
+    val sizes =
+      listOf(
+        Triple("", RenderSize.Phone, SizeClasses.Material),
+        Triple("-landscape", RenderSize.PhoneLandscape, SizeClasses.Material),
+        Triple("-passport-landscape", RenderSize.PassportLandscape, SizeClasses.Material),
+        Triple("-fold", RenderSize.Fold, SizeClasses.Material),
+        Triple("-tablet", RenderSize.Tablet, SizeClasses.Material),
+        Triple("-ipad-landscape", RenderSize.IpadLandscape, SizeClasses.Apple),
+      )
+    for ((suffix, size, classes) in sizes) {
+      for (dark in listOf(true, false)) {
+        val theme = if (dark) "dark" else "light"
+        render("rides$suffix-$theme", dark, size, classes = classes) {
+          RidesUi(RidesUiState(rides, selected = f.longRide.stretch.id.value, detail = ride) {})
+        }
+        render("ride$suffix-$theme", dark, size, classes = classes) { RideUi(RideUiState(ride) {}) }
+      }
+    }
+    val drive = f.all.first { !it.isRide && it.duration > 30.minutes }
+    val fd = f.componentDetail(f.fd, counts = false).toModel(HistoryRange.Month, f.now, f.zone)
+    val quarter =
+      f.componentDetail(f.rd, counts = true, days = 90).toModel(HistoryRange.Quarter, f.now, f.zone)
+    for (dark in listOf(true, false)) {
+      val theme = if (dark) "dark" else "light"
+      render("ride-not-a-ride-$theme", dark) {
+        RideUi(RideUiState(f.session(drive).toModel(f.now, f.zone)) {})
+      }
+      render("rides-empty-$theme", dark) {
+        RidesUi(
+          RidesUiState(emptyList<BikeSession>().toRides(f.bike.name, f.byId, f.now, f.zone)) {}
+        )
+      }
+      render("component-fd-$theme", dark) { ComponentUi(ComponentUiState(fd) {}) }
+      render("component-90d-$theme", dark) { ComponentUi(ComponentUiState(quarter) {}) }
+    }
+  }
+
   /** The widget pickers' sizes: a phone, then split in two from a phone on its side up. */
   private val pickerSizes =
     listOf(
@@ -694,6 +749,7 @@ class ScreenRenderTest {
             BikeChoice(2, "Gravel bike", StatusTone.Good, "3 days ago"),
           ),
         trends = sampleRows.associate { it.id to trendTo(it.level) },
+        rides = RideFixtures.all.toPanel(RideFixtures.byId, RideFixtures.now, RideFixtures.zone),
       ) {}
 
   private val sampleRows =
@@ -737,30 +793,11 @@ class ScreenRenderTest {
       ComponentRowModel(5, "PM", "Power meter", "Quarq DZero", "85%", 0.85f, StatusTone.Good),
     )
 
-  private val sampleComponent =
-    ComponentDetailModel(
-      bikeName = "Road bike",
-      name = "Rear derailleur",
-      value = "78%",
-      headline = "Good.",
-      source = "Reported by the hub, 2 min ago",
-      level = 0.78f,
-      tone = StatusTone.Good,
-      stats =
-        listOf(
-          "Voltage" to "7.87 V",
-          "Shifts" to "12,324",
-          "Firmware" to "2.55.8",
-          "Model" to "1066",
-          "Serial" to "1405188718",
-          "Last read" to "2 min",
-        ),
-      range = HistoryRange.Month,
-      chart =
-        listOf(62, 58, 55, 51, 48, 44, 41, 37, 98, 97, 95, 93, 91, 89, 88, 86, 84, 83, 81, 80, 78)
-          .map { it / 100f },
-      chartCaption = "Charged 12 days ago (sample)",
-    )
+  /** The rear derailleur over the fixture's month of rides (decision 0030). */
+  private val sampleComponent
+    get() =
+      RideFixtures.componentDetail(RideFixtures.rd, counts = true)
+        .toModel(HistoryRange.Month, RideFixtures.now, RideFixtures.zone)
 
   /** The tester's MTB, from their diagnostics export (decision 0028): the dropper's system. */
   private val dropper =

@@ -86,6 +86,19 @@ fun DiagnosticsUi(state: DiagnosticsUiState, modifier: Modifier = Modifier) {
         divider = false,
       )
     }
+    // Every awake stretch, ride or not, with its raw figures (decision 0030).
+    if (state.stretches.isNotEmpty())
+      SettingsSection("Awake stretches") {
+        state.stretches.forEachIndexed { i, row ->
+          SettingsRow(
+            row.title,
+            subtitle = row.subtitle,
+            icon = LucideIcons.Activity,
+            onClick = { sink(DiagnosticsEvent.OpenStretch(row.id)) },
+            divider = i < state.stretches.lastIndex,
+          )
+        }
+      }
     SettingsSection("Developer") {
       SettingsRow(
         "Load sample bike",

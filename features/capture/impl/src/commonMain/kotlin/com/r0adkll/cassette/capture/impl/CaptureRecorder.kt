@@ -3,6 +3,7 @@ package com.r0adkll.cassette.capture.impl
 import com.r0adkll.cassette.core.Bike
 import com.r0adkll.cassette.core.CassetteDispatchers
 import com.r0adkll.cassette.core.Component
+import com.r0adkll.cassette.core.JOIN_GAP
 import com.r0adkll.cassette.core.ReadMethod
 import com.r0adkll.cassette.data.db.CassetteDatabase
 import com.r0adkll.cassette.data.db.toDomain
@@ -70,6 +71,7 @@ class CaptureRecorder(
           db.componentQueries.setAddress(reading.address, row.id)
         }
         db.bikeQueries.markSeen(at, bike.id)
+        noteAwake(bike.id, at, pedalled = row.kind == ComponentKind.POWER_METER.name)
         reading.battery?.let {
           insertSample(
             row.id,
@@ -121,6 +123,7 @@ class CaptureRecorder(
         val now = at.toEpochMilliseconds()
         val firmware = versions?.rows?.associate { it.serial to it.firmware }.orEmpty()
         db.transaction {
+          val stretchStart = noteAwake(bike.id.value, now, pedalled = false)
           val hubs = db.hubQueries.selectForBike(bike.id.value).executeAsList().map { it.serial }
           for (row in table.rows) {
             val key = row.serial.toString()
@@ -166,6 +169,7 @@ class CaptureRecorder(
                 )
                 existing.id
               }
+            recordActuations(id, row.actuations, now, stretchStart)
             if (row.serial != table.masterSerial && system == table.masterSerial) {
               insertSample(
                 id,
@@ -220,6 +224,34 @@ class CaptureRecorder(
         )
       }
     }
+
+  /**
+   * Extends the bike's latest awake stretch, or starts one after [JOIN_GAP] of quiet (decision
+   * 0030). Returns when the stretch started.
+   */
+  private fun noteAwake(bikeId: Long, at: Long, pedalled: Boolean): Long {
+    val latest = db.awakeStretchQueries.latestForBike(bikeId).executeAsOneOrNull()
+    // Batched deliveries can arrive late; an older sighting only extends (or is inside) it.
+    if (latest != null && at < latest.last_heard_at + JOIN_GAP.inWholeMilliseconds) {
+      db.awakeStretchQueries.extend(at = at, pedalled = if (pedalled) 1 else 0, id = latest.id)
+      return latest.started_at
+    }
+    db.awakeStretchQueries.insert(bikeId, at, at, if (pedalled) 1 else 0)
+    return at
+  }
+
+  /**
+   * Keeps a component's actuation count when it changes, and at the first read of each stretch so
+   * every stretch has a count to measure from (decision 0030). Zeros are components that count
+   * nothing.
+   */
+  private fun recordActuations(componentId: Long, count: Long, at: Long, stretchStart: Long) {
+    if (count <= 0) return
+    val last = db.actuationSampleQueries.latestForComponent(componentId).executeAsOneOrNull()
+    if (last != null && at < last.at) return
+    if (last == null || last.actuations != count || last.at < stretchStart)
+      db.actuationSampleQueries.insert(componentId, at, count)
+  }
 
   /**
    * History keeps a reading per component every 10 minutes, plus any status change, so the open app

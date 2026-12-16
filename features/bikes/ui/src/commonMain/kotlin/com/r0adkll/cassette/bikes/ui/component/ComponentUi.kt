@@ -5,17 +5,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,8 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.r0adkll.cassette.common.compose.LocalScreenLayout
 import com.r0adkll.cassette.common.compose.ScreenLayout
+import com.r0adkll.cassette.common.compose.components.ActivityChart
 import com.r0adkll.cassette.common.compose.components.FloatingTopBar
-import com.r0adkll.cassette.common.compose.components.HistoryChart
 import com.r0adkll.cassette.common.compose.components.Kicker
 import com.r0adkll.cassette.common.compose.components.Panel
 import com.r0adkll.cassette.common.compose.components.ScrollColumn
@@ -181,20 +186,67 @@ private fun DetailBody(
   val type = CassetteTheme.type
   Column(Modifier.padding(horizontal = gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     model.stats.chunked(3).forEach { row ->
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        row.forEach { (label, value) -> StatCell(label, value, Modifier.weight(1f)) }
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.height(IntrinsicSize.Max),
+      ) {
+        row.forEach { StatCell(it.label, it.value, Modifier.weight(1f).fillMaxHeight(), it.detail) }
       }
     }
     Panel {
+      val chart = model.chart
+      val hasLine = chart.points.size >= 2
       Row(verticalAlignment = Alignment.CenterVertically) {
         RangePicker(model.range, onPick = { sink(ComponentEvent.SelectRange(it)) })
+        Spacer(Modifier.weight(1f))
+        if (hasLine || chart.bars != null) Legend(chart.legend)
       }
-      if (model.chart.size >= 2) HistoryChart(model.chart)
+      if (hasLine || chart.bars != null)
+        ActivityChart(chart.points, chart.bands, chart.bars, chart.barsLabel, chart.axis)
       Text(
         model.chartCaption,
-        style = type.body,
-        color = if (model.chart.size >= 2) colors.text else colors.muted,
+        style = type.itemTitle,
+        color = if (hasLine) colors.text else colors.muted,
       )
+      model.chartNote?.let { Text(it, style = type.bodySmall, color = colors.muted) }
+      model.countNote?.let { note ->
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          Icon(
+            LucideIcons.Info,
+            contentDescription = null,
+            tint = colors.muted,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+          )
+          Text(note, style = type.bodySmall, color = colors.muted)
+        }
+      }
+    }
+  }
+}
+
+/** "— BATTERY ▮ SHIFTS": the line, and the bars when there are any. */
+@Composable
+private fun Legend(bars: String?) {
+  val colors = CassetteTheme.colors
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Box(
+      Modifier.size(width = 12.dp, height = 3.dp)
+        .clip(RoundedCornerShape(2.dp))
+        .background(colors.text)
+    )
+    Text("BATTERY", style = CassetteTheme.type.status, color = colors.muted)
+    if (bars != null) {
+      Spacer(Modifier.width(4.dp))
+      Box(
+        Modifier.size(width = 5.dp, height = 11.dp)
+          .clip(RoundedCornerShape(1.dp))
+          .background(colors.muted)
+      )
+      Text(bars.uppercase(), style = CassetteTheme.type.status, color = colors.muted)
     }
   }
 }

@@ -55,6 +55,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.r0adkll.cassette.bikes.summary.ComponentRowModel
 import com.r0adkll.cassette.bikes.summary.weakest
 import com.r0adkll.cassette.bikes.ui.component.SheetGutter
+import com.r0adkll.cassette.bikes.ui.rides.RidesPanel
+import com.r0adkll.cassette.bikes.ui.rides.WideRidesPanel
 import com.r0adkll.cassette.common.compose.LocalAppUpdates
 import com.r0adkll.cassette.common.compose.UpdateStatus
 import com.r0adkll.cassette.common.compose.components.BarAction
@@ -164,6 +166,13 @@ private fun Dashboard(state: BikeUiState.Loaded, rail: Boolean) {
           gap = if (rail) 12.dp else 10.dp,
           modifier = Modifier.padding(horizontal = gutter),
         )
+        state.rides?.let {
+          Box(Modifier.padding(horizontal = gutter)) {
+            // The open fold's pane is too narrow for the tile's three columns.
+            if (rail) WideRidesPanel(it, onClick = { sink(BikeEvent.OpenRides) })
+            else RidesPanel(it, onClick = { sink(BikeEvent.OpenRides) })
+          }
+        }
         state.tip?.let { tip ->
           Box(Modifier.padding(horizontal = gutter)) {
             TipPanel(

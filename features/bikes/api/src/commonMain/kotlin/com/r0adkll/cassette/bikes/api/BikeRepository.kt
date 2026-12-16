@@ -3,9 +3,11 @@ package com.r0adkll.cassette.bikes.api
 import com.r0adkll.cassette.core.BatteryReading
 import com.r0adkll.cassette.core.Bike
 import com.r0adkll.cassette.core.BikeId
+import com.r0adkll.cassette.core.BikeSession
 import com.r0adkll.cassette.core.BikeType
 import com.r0adkll.cassette.core.Component
 import com.r0adkll.cassette.core.ComponentId
+import com.r0adkll.cassette.core.StretchId
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +27,15 @@ interface BikeRepository {
 
   /** A component with its bike, latest reading and history since [since]; null if it's gone. */
   fun observeComponent(id: ComponentId, since: Instant): Flow<ComponentDetail?>
+
+  /**
+   * The bike's awake stretches that ran on or after [since], oldest first, each with its counts and
+   * battery use; [BikeSession.isRide] picks out the rides (decision 0030).
+   */
+  fun observeSessions(id: BikeId, since: Instant): Flow<List<BikeSession>>
+
+  /** One stretch with its bike and components; null if it's gone. */
+  fun observeSession(id: StretchId): Flow<SessionDetail?>
 
   /** Every bike's overview, most recently seen first (the rail, the chips, Settings' garage). */
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,6 +64,20 @@ data class ComponentDetail(
   val latest: BatteryReading?,
   /** Oldest first. */
   val history: List<BatteryReading>,
+  /** The bike's awake stretches over the same time, oldest first (decision 0030). */
+  val sessions: List<BikeSession> = emptyList(),
+  /**
+   * Its actuation count has moved, so it really counts (shifts, drops); fixed figures and zeros
+   * don't.
+   */
+  val countsActuations: Boolean = false,
+)
+
+data class SessionDetail(
+  val bike: Bike,
+  val session: BikeSession,
+  /** The bike's current components, and any removed one the session has counts or battery for. */
+  val components: List<Component>,
 )
 
 data class BikeOverview(

@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 class ComponentMappingTest {
   private val now = Instant.fromEpochMilliseconds(1_792_200_000_000)
@@ -28,7 +29,7 @@ class ComponentMappingTest {
       listOf(40, 35, 98, 90, 78).mapIndexed { i, p -> reading(now - (12 - i * 3).days, 7_870, p) }
     val model =
       detail(ComponentKind.REAR_DERAILLEUR, history.last().copy(at = now - 2.minutes), history)
-        .toModel(HistoryRange.Month, now)
+        .toModel(HistoryRange.Month, now, TimeZone.UTC)
 
     assertEquals("78%", model.value)
     assertEquals("Good.", model.headline)
@@ -37,13 +38,14 @@ class ComponentMappingTest {
     assertEquals(
       listOf(
         "Voltage" to "7.87 V",
-        "Shifts" to "12,324",
+        // No count history yet, so it isn't known to count (decision 0030).
+        "Shifts" to "—",
         "Firmware" to "2.55.8",
         "Model" to "1066",
         "Serial" to "1405188718",
         "Last read" to "2 min",
       ),
-      model.stats,
+      model.stats.map { it.label to it.value },
     )
   }
 
@@ -51,7 +53,8 @@ class ComponentMappingTest {
   fun coinCellSwapAndStaleness() {
     val history = listOf(reading(now - 40.days, 2_380), reading(now - 20.days, 2_950))
     val model =
-      detail(ComponentKind.LEFT_SHIFTER, history.last(), history).toModel(HistoryRange.Quarter, now)
+      detail(ComponentKind.LEFT_SHIFTER, history.last(), history)
+        .toModel(HistoryRange.Quarter, now, TimeZone.UTC)
 
     assertEquals("2.95 V", model.value)
     assertEquals(StatusTone.Stale, model.tone)
@@ -61,7 +64,8 @@ class ComponentMappingTest {
   @Test
   fun noReadingYet() {
     val model =
-      detail(ComponentKind.FRONT_DERAILLEUR, null, emptyList()).toModel(HistoryRange.Month, now)
+      detail(ComponentKind.FRONT_DERAILLEUR, null, emptyList())
+        .toModel(HistoryRange.Month, now, TimeZone.UTC)
     assertEquals(StatusTone.Unknown, model.tone)
     assertEquals("—", model.value)
     assertEquals("History builds as Cassette hears the bike.", model.chartCaption)

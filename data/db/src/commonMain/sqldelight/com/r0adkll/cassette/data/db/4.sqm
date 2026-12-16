@@ -1,0 +1,22 @@
+-- v4 -> v5: actuation counts over time and when each bike was awake (decision 0030). Nothing to
+-- backfill: only the latest count was kept before.
+CREATE TABLE actuation_sample (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    component_id INTEGER NOT NULL REFERENCES component(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    actuations INTEGER NOT NULL
+);
+
+CREATE INDEX actuation_sample_component_at ON actuation_sample(component_id, at);
+
+CREATE TABLE awake_stretch (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bike_id INTEGER NOT NULL REFERENCES bike(id) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,
+    last_heard_at INTEGER NOT NULL,
+    pedalled INTEGER NOT NULL DEFAULT 0,
+    longest_quiet_ms INTEGER NOT NULL DEFAULT 0,
+    longest_quiet_at INTEGER
+);
+
+CREATE INDEX awake_stretch_bike_started ON awake_stretch(bike_id, started_at);

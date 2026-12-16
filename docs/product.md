@@ -70,6 +70,13 @@ critical at ≤ 2.2 V; percentages low at ≤ 20 and critical at ≤ 5.
 - a **pre-ride nudge**: the bike wakes and something is already low;
 - **stale data**: the bike hasn't been seen for a while.
 
+## Shifts and rides
+
+([0030](decisions/0030-shifts-and-rides.md)) Components keep their actuation count over time (shifts,
+drops), charted under the battery where the count really moves. A **ride** is the bike awake for 10
+minutes or more that shifted, dropped or pedalled; the bike screen summarises them and lists each with
+its time, counts and battery used. No distance, speed or route.
+
 ## Diagnostics
 
 ([0005](decisions/0005-diagnostics.md)) A Diagnostics area, reached from Settings and present in every build.
@@ -79,5 +86,5 @@ screens link into it, but the main screens stay clean.
 ## More
 
 - Product details: [0010](decisions/0010-product-details.md), Wear: [0013](decisions/0013-wear.md), foldables and tablets: [0014](decisions/0014-large-screens.md), onboarding, notifications and data:
-  [0011](decisions/0011-onboarding-alerts-and-data.md), rotating status titles: [0015](decisions/0015-status-titles.md), edge to edge: [0016](decisions/0016-edge-to-edge.md), iOS: [0017](decisions/0017-ios.md), ride tests: [0018](decisions/0018-ride-tests.md), store release: [0019](decisions/0019-store-release.md)
+  [0011](decisions/0011-onboarding-alerts-and-data.md), rotating status titles: [0015](decisions/0015-status-titles.md), edge to edge: [0016](decisions/0016-edge-to-edge.md), iOS: [0017](decisions/0017-ios.md), ride tests: [0018](decisions/0018-ride-tests.md), store release: [0019](decisions/0019-store-release.md), shifts and rides: [0030](decisions/0030-shifts-and-rides.md)
 - [Architecture](architecture.md) · [Design process](design-process.md) · [Roadmap](roadmap.md)

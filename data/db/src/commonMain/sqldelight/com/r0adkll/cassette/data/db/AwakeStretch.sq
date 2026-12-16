@@ -1,0 +1,51 @@
+-- When a bike was awake: heard with quiet gaps under 15 minutes (decision 0030). Rides are the
+-- stretches that lasted and shifted or pedalled; that's decided when they're read, not stored.
+CREATE TABLE awake_stretch (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bike_id INTEGER NOT NULL REFERENCES bike(id) ON DELETE CASCADE,
+    -- epoch milliseconds
+    started_at INTEGER NOT NULL,
+    last_heard_at INTEGER NOT NULL,
+    -- 1 once its power meter was heard: it only wakes while the crank turns
+    pedalled INTEGER NOT NULL DEFAULT 0,
+    -- The longest quiet gap inside it, in milliseconds, and when it began (a stop)
+    longest_quiet_ms INTEGER NOT NULL DEFAULT 0,
+    longest_quiet_at INTEGER
+);
+
+CREATE INDEX awake_stretch_bike_started ON awake_stretch(bike_id, started_at);
+
+insert:
+INSERT INTO awake_stretch (bike_id, started_at, last_heard_at, pedalled) VALUES (?, ?, ?, ?);
+
+latestForBike:
+SELECT * FROM awake_stretch WHERE bike_id = ? ORDER BY started_at DESC, id DESC LIMIT 1;
+
+-- Extends a stretch; an older sighting never moves it back, and pedalled stays set. The right-hand
+-- sides see the row as it was, so the gap is measured from the previous last sighting.
+extend:
+UPDATE awake_stretch
+SET last_heard_at = max(last_heard_at, :at),
+    pedalled = max(pedalled, :pedalled),
+    longest_quiet_at = CASE WHEN :at - last_heard_at > longest_quiet_ms THEN last_heard_at
+        ELSE longest_quiet_at END,
+    longest_quiet_ms = max(longest_quiet_ms, :at - last_heard_at)
+WHERE id = :id;
+
+-- Oldest first, from the last one to start before :since (so a stretch running across it is whole).
+forBike:
+SELECT * FROM awake_stretch
+WHERE bike_id = :bikeId AND last_heard_at >= :since
+ORDER BY started_at, id;
+
+selectById:
+SELECT * FROM awake_stretch WHERE id = ?;
+
+-- The stretch after :startedAt, whose first counts settle the one before.
+nextAfter:
+SELECT * FROM awake_stretch WHERE bike_id = :bikeId AND started_at > :startedAt
+ORDER BY started_at, id LIMIT 1;
+
+-- History keeps a year (decision 0010).
+deleteOlderThan:
+DELETE FROM awake_stretch WHERE last_heard_at < :cutoff;
