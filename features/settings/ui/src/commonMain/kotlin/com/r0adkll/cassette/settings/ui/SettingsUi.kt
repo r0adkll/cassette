@@ -598,7 +598,9 @@ private fun SettingsCategory.blurb(platform: AppPlatform): String? =
     SettingsCategory.Updates -> null
     SettingsCategory.About ->
       "Cassette is an unofficial battery monitor for SRAM AXS. It isn't made or endorsed by SRAM, " +
-        "and what it reads stays on your phone."
+        "and what it reads stays on your phone. Its diagnostics also listen for Shimano Di2, to " +
+        "learn its batteries; Cassette isn't made or endorsed by Shimano either. SRAM and AXS are " +
+        "trademarks of SRAM, LLC; Shimano and Di2 are trademarks of Shimano, Inc."
     SettingsCategory.Diagnostics -> null
   }
 
@@ -616,7 +618,7 @@ private fun UpdateStatus.summary(): String =
 @Composable
 private fun Footnote(modifier: Modifier = Modifier) {
   Text(
-    "Cassette · Unofficial. Not affiliated with SRAM.",
+    "Cassette · Unofficial. Not affiliated with SRAM or Shimano.",
     style = CassetteTheme.type.bodySmall,
     color = CassetteTheme.colors.muted,
     textAlign = TextAlign.Center,
