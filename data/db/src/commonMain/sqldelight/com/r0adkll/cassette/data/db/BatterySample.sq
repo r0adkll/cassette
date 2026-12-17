@@ -40,3 +40,10 @@ WHERE at < :cutoff
   AND id NOT IN (
     SELECT max(id) FROM battery_sample WHERE at < :cutoff GROUP BY component_id, at / 86400000
   );
+
+-- Readings of the bike's components from :from to :to, oldest first (rides, decision 0030).
+forBikeBetween:
+SELECT s.* FROM battery_sample s
+JOIN component c ON c.id = s.component_id
+WHERE c.bike_id = :bikeId AND s.at BETWEEN :from AND :to
+ORDER BY s.at, s.id;

@@ -2,6 +2,7 @@ package com.r0adkll.cassette.bikes.ui
 
 import com.r0adkll.cassette.bikes.summary.BikeStatus
 import com.r0adkll.cassette.bikes.summary.ComponentRowModel
+import com.r0adkll.cassette.bikes.ui.rides.RidesPanelModel
 import com.r0adkll.cassette.common.compose.theme.StatusTone
 import com.r0adkll.cassette.settings.api.Tip
 import com.slack.circuit.foundation.NavEvent
@@ -42,6 +43,8 @@ sealed interface BikeUiState : CircuitUiState {
     val heard: Set<Long>? = null,
     /** When the bike was last read ("2 h ago"); null if it never has been. */
     val lastRead: String? = null,
+    /** The Rides panel under Refresh (decision 0030); null until its sessions load. */
+    val rides: RidesPanelModel? = null,
     override val eventSink: (BikeEvent) -> Unit,
   ) : BikeUiState
 }
@@ -90,6 +93,9 @@ sealed interface BikeEvent : CircuitUiEvent {
   data class SheetNavigation(val event: NavEvent) : BikeEvent
 
   data object OpenSettings : BikeEvent
+
+  /** The Rides panel: the bike's rides (decision 0030). */
+  data object OpenRides : BikeEvent
 
   data object Refresh : BikeEvent
 

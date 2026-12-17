@@ -11,11 +11,13 @@ import com.r0adkll.cassette.bikes.api.BikeOverview
 import com.r0adkll.cassette.bikes.api.BikeRepository
 import com.r0adkll.cassette.bikes.api.HomeSurfaces
 import com.r0adkll.cassette.bikes.summary.ago
+import com.r0adkll.cassette.bikes.ui.rides.toPanel
 import com.r0adkll.cassette.capture.api.CaptureController
 import com.r0adkll.cassette.capture.api.RefreshProgress
 import com.r0adkll.cassette.common.screens.AddBikeScreen
 import com.r0adkll.cassette.common.screens.BikeScreen
 import com.r0adkll.cassette.common.screens.ComponentScreen
+import com.r0adkll.cassette.common.screens.RidesScreen
 import com.r0adkll.cassette.common.screens.SettingsScreen
 import com.r0adkll.cassette.core.BikeId
 import com.r0adkll.cassette.settings.api.CassetteSettings
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @CircuitInject(BikeScreen::class, AppScope::class)
@@ -90,6 +93,15 @@ class BikePresenter(
         }
         .collectAsRetainedState(initial = emptyMap())
 
+    // The Rides panel (decision 0030): this month, and far enough back for the last ride.
+    val bikeId = overview?.overview?.bike?.id
+    val sessions by
+      remember(bikeId) {
+          if (bikeId == null) flowOf(null)
+          else repository.observeSessions(bikeId, clock.now() - RidesDays.days)
+        }
+        .collectAsRetainedState(initial = null)
+
     // "Seen 2 min ago" keeps itself current.
     var now by remember { mutableStateOf(clock.now()) }
     LaunchedEffect(Unit) {
@@ -127,6 +139,8 @@ class BikePresenter(
         BikeEvent.CloseSheet -> sheet = null
         is BikeEvent.SheetNavigation -> navigator.onNavEvent(event.event)
         BikeEvent.OpenSettings -> navigator.goTo(SettingsScreen())
+        BikeEvent.OpenRides ->
+          overview?.overview?.bike?.id?.let { navigator.goTo(RidesScreen(it.value)) }
         BikeEvent.AddBike -> navigator.goTo(AddBikeScreen())
         is BikeEvent.AcceptTip -> {
           when (event.tip) {
@@ -196,6 +210,12 @@ class BikePresenter(
             .toSet()
         },
       lastRead = bike.bike.lastSeenAt?.let { ago(now - it) },
+      rides =
+        sessions?.toPanel(
+          bike.components.associate { it.component.id to it.component },
+          now,
+          TimeZone.currentSystemDefault(),
+        ),
       refresh = refresh,
       tip = tip,
       bikes = bikes.toChoices(now),
@@ -210,5 +230,7 @@ class BikePresenter(
 
   private companion object {
     const val TrendDays = 30
+    /** A month, and a few days more so the start of one still finds last month's last ride. */
+    const val RidesDays = 35
   }
 }

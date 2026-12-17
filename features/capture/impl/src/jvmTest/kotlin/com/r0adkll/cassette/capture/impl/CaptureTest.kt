@@ -24,6 +24,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -445,6 +446,98 @@ class CaptureTest {
 
     val id = com.r0adkll.cassette.core.BikeId(bike)
     assertEquals(listOf(setOf(id) to setOf(id), setOf(id) to emptySet()), alerts.captured)
+  }
+
+  @Test
+  fun sightingsMakeAwakeStretchesThatSplitAfterFifteenQuietMinutes() = runTest {
+    val bike = bikeWithHub()
+    val start = now
+    for (minutes in listOf(0, 5, 19, 40, 41)) {
+      now = start + minutes.minutes
+      recorder.record(listOf(rdStatus(at = now)))
+    }
+
+    val stretches =
+      db.awakeStretchQueries.forBike(bike, since = 0).executeAsList().map { it.toDomain() }
+    assertEquals(
+      listOf(start to start + 19.minutes, start + 40.minutes to start + 41.minutes),
+      stretches.map { it.startedAt to it.lastHeardAt },
+    )
+    assertTrue(stretches.none { it.pedalled })
+    // The 14 quiet minutes from 5 to 19 were its stop.
+    assertEquals(14.minutes, stretches.first().longestQuiet)
+    assertEquals(start + 5.minutes, stretches.first().longestQuietAt)
+  }
+
+  @Test
+  fun hearingThePowerMeterMeansTheBikeWasPedalled() = runTest {
+    val bike = bikeWithHub()
+    db.componentQueries.insert(
+      bike,
+      "Quarq AGN12387",
+      null,
+      ComponentKind.POWER_METER.name,
+      7,
+      null,
+      null,
+      null,
+      0,
+      null,
+      null,
+    )
+    recorder.record(listOf(rdStatus()))
+    now += 2.minutes
+    recorder.record(listOf(quarq()))
+
+    assertEquals(1L, db.awakeStretchQueries.latestForBike(bike).executeAsOne().pedalled)
+  }
+
+  @Test
+  fun hubReadsKeepCountsWhenTheyChangeAndAtEachStretchsFirstRead() = runTest {
+    val bike = bikeWithHub()
+    val fd = 1315137227L
+    fun read(rdCount: Long) {
+      gatt.values =
+        mapOf(
+          SystemBatteryTable.CHARACTERISTIC to
+            Fixtures.batteryTable(
+              Fixtures.HUB,
+              Fixtures.Row(0x81, Fixtures.HUB, 7_884, rdCount),
+              // The Red front derailleur's fixed figure.
+              Fixtures.Row(0x80, fd, 8_087, 2_000),
+              // Shifters count nothing.
+              Fixtures.Row(1, 1132134130, 2_936),
+            )
+        )
+    }
+    suspend fun wake() =
+      refresher.refresh(recorder.record(listOf(rdStatus(at = now))), CaptureMode.Background)
+
+    read(100)
+    wake()
+    now += 11.minutes
+    wake() // same count: nothing new
+    now += 11.minutes
+    read(150)
+    wake()
+    now += 1.days
+    read(160)
+    wake() // a new stretch: every count is kept, changed or not
+
+    fun counts(serial: Long): List<Long> {
+      val id = db.componentQueries.selectByKey(serial.toString()).executeAsOne().id
+      return db.actuationSampleQueries
+        .forBike(bike, since = 0)
+        .executeAsList()
+        .filter {
+          it.component_id == id
+        }
+        .map { it.actuations }
+    }
+    assertEquals(4, gatt.reads)
+    assertEquals(listOf(100L, 150L, 160L), counts(Fixtures.HUB))
+    assertEquals(listOf(2_000L, 2_000L), counts(fd))
+    assertEquals(emptyList(), counts(1132134130))
   }
 
   private fun bikeWithHub(): Long {

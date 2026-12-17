@@ -1,0 +1,44 @@
+-- A component's actuation count (shifts on a derailleur, drops on a dropper) from the hub's battery
+-- table (decision 0030). Written when the count changes, and at the first read of each awake stretch
+-- even when it hasn't, so every stretch has a count to measure from.
+CREATE TABLE actuation_sample (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    component_id INTEGER NOT NULL REFERENCES component(id) ON DELETE CASCADE,
+    -- epoch milliseconds
+    at INTEGER NOT NULL,
+    actuations INTEGER NOT NULL
+);
+
+CREATE INDEX actuation_sample_component_at ON actuation_sample(component_id, at);
+
+insert:
+INSERT INTO actuation_sample (component_id, at, actuations) VALUES (?, ?, ?);
+
+latestForComponent:
+SELECT * FROM actuation_sample WHERE component_id = ? ORDER BY at DESC, id DESC LIMIT 1;
+
+-- Every count of the bike's components since :since, oldest first.
+forBike:
+SELECT s.* FROM actuation_sample s
+JOIN component c ON c.id = s.component_id
+WHERE c.bike_id = :bikeId AND s.at >= :since
+ORDER BY s.at, s.id;
+
+-- History keeps a year (decision 0010).
+deleteOlderThan:
+DELETE FROM actuation_sample WHERE at < :cutoff;
+
+-- The bike's components whose count has moved: they really count (decision 0030).
+movingForBike:
+SELECT s.component_id FROM actuation_sample s
+JOIN component c ON c.id = s.component_id
+WHERE c.bike_id = :bikeId AND s.actuations > 0
+GROUP BY s.component_id
+HAVING count(DISTINCT s.actuations) > 1;
+
+-- Counts of the bike's components from :from to :to, oldest first.
+forBikeBetween:
+SELECT s.* FROM actuation_sample s
+JOIN component c ON c.id = s.component_id
+WHERE c.bike_id = :bikeId AND s.at BETWEEN :from AND :to
+ORDER BY s.at, s.id;

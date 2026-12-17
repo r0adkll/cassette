@@ -7,11 +7,15 @@ import com.r0adkll.cassette.bikes.api.BikeOverview
 import com.r0adkll.cassette.bikes.api.BikeRepository
 import com.r0adkll.cassette.bikes.api.ComponentDetail
 import com.r0adkll.cassette.bikes.api.ComponentWithReading
+import com.r0adkll.cassette.bikes.api.SessionDetail
 import com.r0adkll.cassette.core.Bike
 import com.r0adkll.cassette.core.BikeId
+import com.r0adkll.cassette.core.BikeSession
 import com.r0adkll.cassette.core.BikeType
 import com.r0adkll.cassette.core.CassetteDispatchers
 import com.r0adkll.cassette.core.ComponentId
+import com.r0adkll.cassette.core.StretchId
+import com.r0adkll.cassette.core.sessions
 import com.r0adkll.cassette.data.db.CassetteDatabase
 import com.r0adkll.cassette.data.db.toDomain
 import com.r0adkll.cassette.protocol.ComponentKind
@@ -92,17 +96,100 @@ class DatabaseBikeRepository(
             .latestForComponent(row.id)
             .asFlow()
             .mapToOneOrNull(dispatchers.io),
-        ) { bike, history, latest ->
+          observeSessions(BikeId(row.bike_id), since),
+          db.actuationSampleQueries.movingForBike(row.bike_id).asFlow().mapToList(dispatchers.io),
+        ) { bike, history, latest, sessions, moving ->
           bike?.let {
             ComponentDetail(
               component = row.toDomain(),
               bike = it.toDomain(),
               latest = latest?.toDomain(),
               history = history.map { sample -> sample.toDomain() },
+              sessions = sessions,
+              countsActuations = row.id in moving,
             )
           }
         }
       }
+
+  override fun observeSessions(id: BikeId, since: Instant): Flow<List<BikeSession>> =
+    db.awakeStretchQueries
+      .forBike(id.value, since.toEpochMilliseconds())
+      .asFlow()
+      .mapToList(dispatchers.io)
+      .flatMapLatest { rows ->
+        val stretches = rows.map { it.toDomain() }
+        val from = stretches.firstOrNull()?.startedAt ?: return@flatMapLatest flowOf(emptyList())
+        sessionsOf(id, stretches, from.toEpochMilliseconds(), Long.MAX_VALUE)
+      }
+
+  override fun observeSession(id: StretchId): Flow<SessionDetail?> =
+    db.awakeStretchQueries
+      .selectById(id.value)
+      .asFlow()
+      .mapToOneOrNull(dispatchers.io)
+      .flatMapLatest { row ->
+        if (row == null) return@flatMapLatest flowOf(null)
+        val stretch = row.toDomain()
+        // The next stretch's first counts settle this one's.
+        db.awakeStretchQueries
+          .nextAfter(row.bike_id, row.started_at)
+          .asFlow()
+          .mapToOneOrNull(dispatchers.io)
+          .flatMapLatest { next ->
+            val stretches = listOfNotNull(stretch, next?.toDomain())
+            combine(
+              sessionsOf(
+                stretch.bikeId,
+                stretches,
+                row.started_at,
+                next?.last_heard_at ?: Long.MAX_VALUE,
+              ),
+              db.bikeQueries.selectById(row.bike_id).asFlow().mapToOneOrNull(dispatchers.io),
+              db.componentQueries.selectAllForBike(row.bike_id).asFlow().mapToList(dispatchers.io),
+            ) { sessions, bike, components ->
+              val session = sessions.first()
+              val named = session.actuations.keys + session.battery.keys
+              bike?.let {
+                SessionDetail(
+                  bike = it.toDomain(),
+                  session = session,
+                  components =
+                    components
+                      .map { c -> c.toDomain() }
+                      .filter { c -> c.removedAt == null || c.id in named }
+                      .sortedWith(compareBy({ c -> bikeOrder(c.kind) }, { c -> c.id.value })),
+                )
+              }
+            }
+          }
+      }
+
+  /** [stretches] with the counts and readings taken from [from] to [to]. */
+  private fun sessionsOf(
+    bike: BikeId,
+    stretches: List<com.r0adkll.cassette.core.AwakeStretch>,
+    from: Long,
+    to: Long,
+  ): Flow<List<BikeSession>> =
+    combine(
+      db.actuationSampleQueries
+        .forBikeBetween(bike.value, from, to)
+        .asFlow()
+        .mapToList(dispatchers.io),
+      db.batterySampleQueries
+        .forBikeBetween(bike.value, from, to)
+        .asFlow()
+        .mapToList(dispatchers.io),
+      db.actuationSampleQueries.movingForBike(bike.value).asFlow().mapToList(dispatchers.io),
+    ) { counts, readings, moving ->
+      sessions(
+        stretches,
+        counts.map { it.toDomain() },
+        readings.map { it.toDomain() },
+        moving.map { ComponentId(it) }.toSet(),
+      )
+    }
 
   override suspend fun updateBike(id: BikeId, name: String, type: BikeType) {
     withContext(dispatchers.io) {

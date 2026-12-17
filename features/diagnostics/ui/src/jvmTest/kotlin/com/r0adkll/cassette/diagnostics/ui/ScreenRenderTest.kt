@@ -81,6 +81,24 @@ class ScreenRenderTest {
       sharing = false,
       wear = wear,
       inPane = inPane,
+      stretches =
+        listOf(
+          StretchRow(
+            3,
+            "Ride",
+            "Tue 15 Dec 07:58–08:49 heard · 46 min · 212+ actuations · pedalled",
+          ),
+          StretchRow(
+            2,
+            "Not a ride: too short",
+            "Mon 14 Dec 18:00–18:08 heard · 3 min · 46 actuations",
+          ),
+          StretchRow(
+            1,
+            "Not a ride: no shifts or pedalling",
+            "Sun 13 Dec 17:30–18:40 heard · 1 h 05 · 0 actuations",
+          ),
+        ),
     ) {}
 
   private val kotlin.time.Duration.ago: Instant

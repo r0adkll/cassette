@@ -15,6 +15,15 @@ import com.slack.circuit.runtime.screen.StaticScreen
 data class ComponentScreen(val componentId: Long, val inSheet: Boolean = false) : ParcelableScreen
 
 /**
+ * A bike's rides (decision 0030), newest first by month. On a wide window the list sits beside the
+ * ride it has open, [rideId] or the newest.
+ */
+@Parcelize data class RidesScreen(val bikeId: Long, val rideId: Long? = null) : ParcelableScreen
+
+/** One ride, or any awake stretch from Diagnostics: [stretchId] is its `awake_stretch` row. */
+@Parcelize data class RideScreen(val stretchId: Long) : ParcelableScreen
+
+/**
  * Adding a bike: waking, the systems found, its name, power meter and background capture. With a
  * [bikeId], adds a system to that bike instead (decision 0028): waking and found only.
  */

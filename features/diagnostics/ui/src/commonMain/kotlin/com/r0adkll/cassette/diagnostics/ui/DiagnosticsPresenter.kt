@@ -19,6 +19,7 @@ import com.r0adkll.cassette.capture.api.WearAction
 import com.r0adkll.cassette.common.screens.DiagnosticsScreen
 import com.r0adkll.cassette.common.screens.HubTablesScreen
 import com.r0adkll.cassette.common.screens.LiveAdvertsScreen
+import com.r0adkll.cassette.common.screens.RideScreen
 import com.r0adkll.cassette.common.screens.RideTestsScreen
 import com.r0adkll.cassette.settings.api.CaptureHealth
 import com.r0adkll.cassette.settings.api.CassetteSettings
@@ -34,8 +35,11 @@ import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 data class DiagnosticsUiState(
   val health: CaptureHealth,
@@ -48,6 +52,8 @@ data class DiagnosticsUiState(
   val wear: WearDiagnostics,
   /** Inside Settings' pane on a wide window: no back button. */
   val inPane: Boolean = false,
+  /** The bike's awake stretches over two weeks, newest first, rides or not (decision 0030). */
+  val stretches: List<StretchRow> = emptyList(),
   val eventSink: (DiagnosticsEvent) -> Unit,
 ) : CircuitUiState
 
@@ -74,6 +80,9 @@ sealed interface DiagnosticsEvent : CircuitUiEvent {
   data object OpenHubTables : DiagnosticsEvent
 
   data object OpenRideTests : DiagnosticsEvent
+
+  /** An awake stretch's page, ride or not. */
+  data class OpenStretch(val id: Long) : DiagnosticsEvent
 
   data object Share : DiagnosticsEvent
 
@@ -125,6 +134,13 @@ class DiagnosticsPresenter(
         value = connectedWatches.list()?.let(WatchCheck::Found) ?: WatchCheck.Unavailable
       }
     val wearEvents = events.filterIsInstance<CaptureEvent.Wear>()
+    val bikeId = bike?.bike?.id
+    val sessions by
+      remember(bikeId) {
+          bikeId?.let { bikes.observeSessions(it, clock.now() - StretchDays.days) }
+            ?: flowOf(emptyList())
+        }
+        .collectAsRetainedState(emptyList())
 
     return DiagnosticsUiState(
       health,
@@ -140,11 +156,13 @@ class DiagnosticsPresenter(
         lastRequest = wearEvents.lastOrNull { it.action == WearAction.RefreshRequested },
       ),
       inPane = screen.inPane,
+      stretches = sessions.toStretchRows(clock.now(), TimeZone.currentSystemDefault()),
     ) { event ->
       when (event) {
         DiagnosticsEvent.Back -> navigator.pop()
         DiagnosticsEvent.OpenLiveAdverts -> navigator.goTo(LiveAdvertsScreen)
         DiagnosticsEvent.OpenRideTests -> navigator.goTo(RideTestsScreen)
+        is DiagnosticsEvent.OpenStretch -> navigator.goTo(RideScreen(event.id))
         DiagnosticsEvent.Share ->
           if (!sharing) {
             sharing = true
@@ -193,5 +211,10 @@ class DiagnosticsPresenter(
           }
       }
     }
+  }
+
+  private companion object {
+    /** Two weeks of stretches: enough to check a ride test against. */
+    const val StretchDays = 14
   }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.r0adkll.cassette.bikes.ui.rides.RidesPanel
 import com.r0adkll.cassette.common.compose.LocalAppUpdates
 import com.r0adkll.cassette.common.compose.LocalScreenLayout
 import com.r0adkll.cassette.common.compose.ScreenLayout
@@ -266,6 +267,10 @@ private fun LandscapePanes(state: BikeUiState.Loaded, bikes: BikesControl) {
           Kicker("Components · ${state.components.size}")
         }
         Components(state)
+        state.rides?.let {
+          Spacer(Modifier.height(10.dp))
+          RidesPanel(it, onClick = { state.eventSink(BikeEvent.OpenRides) })
+        }
         state.tip?.let { tip ->
           Spacer(Modifier.height(10.dp))
           TipPanel(
@@ -289,6 +294,10 @@ private fun LoadedBike(state: BikeUiState.Loaded) {
     Components(state)
     Spacer(Modifier.height(10.dp))
     RefreshButton(state.refresh, onClick = { state.eventSink(BikeEvent.Refresh) })
+    state.rides?.let {
+      Spacer(Modifier.height(10.dp))
+      RidesPanel(it, onClick = { state.eventSink(BikeEvent.OpenRides) })
+    }
     state.tip?.let { tip ->
       Spacer(Modifier.height(10.dp))
       TipPanel(

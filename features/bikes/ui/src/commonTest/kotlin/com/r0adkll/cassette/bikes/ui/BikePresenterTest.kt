@@ -54,6 +54,12 @@ class BikePresenterTest {
 
       override fun observeComponent(id: ComponentId, since: Instant) = emptyFlow<ComponentDetail?>()
 
+      override fun observeSessions(id: BikeId, since: Instant) =
+        emptyFlow<List<com.r0adkll.cassette.core.BikeSession>>()
+
+      override fun observeSession(id: com.r0adkll.cassette.core.StretchId) =
+        emptyFlow<com.r0adkll.cassette.bikes.api.SessionDetail?>()
+
       override suspend fun updateBike(id: BikeId, name: String, type: BikeType) = Unit
 
       override suspend fun deleteBike(id: BikeId) = Unit

@@ -266,7 +266,7 @@ Common header (6 bytes):
 | +8 | millivolts u32 | | [HW] |
 | +12 | update time u32 | 0 on every row we've seen | [APP] name, [?] meaning |
 | +16 | "runtime" u32 | SRAM calls it runtime/operating time. Seconds awake on the tester's dropper and on prior art's GX RD (below). Our RD's value (0xf3ed42d2) changes between reads but is implausible as a duration | [APP] name, [PA] [INF] meaning |
-| +20 | actuation count u32 | RD 12324. Counts shifts: +22 over 22 shifts on prior art's GX RD (below). The FD shows exactly **2000** (`d0 07 00 00`) and the tester's RD 1013 exactly **6000**, which may be placeholders; their shock (6132) and dropper (5560, up from 5455 in five days) look real. Controllers, pods and forks send 0 | [APP] name, [PA] |
+| +20 | actuation count u32 | RD 12324. Counts shifts: +22 over 22 shifts on prior art's GX RD (below); Cassette keeps it over time ([0030](decisions/0030-shifts-and-rides.md)). The FD shows exactly **2000** (`d0 07 00 00`) and the tester's RD 1013 exactly **6000**, which may be placeholders; their shock (6132) and dropper (5560, up from 5455 in five days) look real. Controllers, pods and forks send 0 | [APP] name, [PA] |
 
 Real read (4 rows: FD, right shifter, left shifter, RD):
 

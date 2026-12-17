@@ -222,11 +222,15 @@ class DatabaseBikeRepositoryTest {
         assertEquals("Sample bike", detail.bike.name)
         assertEquals(78, detail.latest?.percent)
         // The read at 1 s, then the sample's month: charged 12 days ago, at 78% today.
-        val history = detail.history.map { it.percent }
-        assertEquals(listOf(92, 62), history.take(2))
-        assertEquals(listOf(37, 98), history.subList(18, 20))
+        val history = detail.history.map { it.percent!! }
+        assertEquals(92, history.first())
         assertEquals(78, history.last())
-        assertEquals(32, history.size)
+        // Its rides read at their start and end, and the line only falls but for the charge.
+        assertEquals(listOf(37 to 98), history.drop(1).zipWithNext().filter { (a, b) -> b > a })
+        assertEquals(32 + 2 * 22, history.size)
+        assertTrue(detail.countsActuations)
+        assertEquals(22, detail.sessions.count { it.isRide })
+        assertEquals(30 + 1, detail.sessions.size)
         cancelAndIgnoreRemainingEvents()
       }
   }
@@ -254,5 +258,63 @@ class DatabaseBikeRepositoryTest {
   private companion object {
     const val DROPPER = 1121114092L
     const val SHOCK = 1013571428L
+  }
+
+  @Test
+  fun sessionsCountShiftsSettledByTheNextWake() = runTest {
+    val dispatcher = StandardTestDispatcher(testScheduler)
+    val repository =
+      DatabaseBikeRepository(
+        db,
+        CassetteDispatchers(dispatcher, dispatcher, dispatcher),
+        InMemorySettings(),
+      )
+    val minute = 60_000L
+    val day = 24 * 60 * minute
+    db.bikeQueries.insert("Road bike", "Road", null, 1, 0, null)
+    val bike = db.bikeQueries.lastInsertedId().executeAsOne()
+    fun component(key: String, kind: ComponentKind): Long {
+      db.componentQueries.insert(bike, key, null, kind.name, null, null, null, null, 0, null, 1)
+      return db.componentQueries.lastInsertedId().executeAsOne()
+    }
+    val rd = component("1", ComponentKind.REAR_DERAILLEUR)
+    val fd = component("2", ComponentKind.FRONT_DERAILLEUR)
+    db.awakeStretchQueries.insert(bike, 0, 60 * minute, 0)
+    db.awakeStretchQueries.insert(bike, day, day + 50 * minute, 1)
+    for ((at, count) in listOf(minute to 100L, 41 * minute to 250L, day + minute to 280L)) {
+      db.actuationSampleQueries.insert(rd, at, count)
+      db.actuationSampleQueries.insert(fd, at, 2_000)
+    }
+    db.batterySampleQueries.insert(rd, minute, 7_900, 80, "OK", "Advert")
+    db.batterySampleQueries.insert(rd, 50 * minute, 7_880, 78, "OK", "Advert")
+
+    repository.observeSessions(BikeId(bike), Instant.fromEpochMilliseconds(0)).test {
+      val (first, second) = awaitItem()
+      assertEquals(180L, first.actuations[ComponentId(rd)]?.count)
+      assertTrue(first.settled)
+      // The front derailleur's 2000 never moves: it isn't counted.
+      assertNull(first.actuations[ComponentId(fd)])
+      assertTrue(first.isRide)
+      assertTrue(second.isRide) // pedalled
+      assertEquals(false, second.settled)
+      cancelAndIgnoreRemainingEvents()
+    }
+
+    val firstId = db.awakeStretchQueries.forBike(bike, 0).executeAsList().first().id
+    repository.observeSession(com.r0adkll.cassette.core.StretchId(firstId)).test {
+      val detail = awaitItem()!!
+      assertEquals("Road bike", detail.bike.name)
+      assertEquals(listOf(ComponentId(rd), ComponentId(fd)), detail.components.map { it.id })
+      assertEquals(80, detail.session.battery[ComponentId(rd)]?.from?.percent)
+      assertEquals(78, detail.session.battery[ComponentId(rd)]?.to?.percent)
+      cancelAndIgnoreRemainingEvents()
+    }
+
+    repository.observeComponent(ComponentId(fd), Instant.fromEpochMilliseconds(0)).test {
+      val detail = awaitItem()!!
+      assertEquals(false, detail.countsActuations)
+      assertEquals(2, detail.sessions.size)
+      cancelAndIgnoreRemainingEvents()
+    }
   }
 }

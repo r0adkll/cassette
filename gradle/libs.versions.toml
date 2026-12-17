@@ -13,6 +13,8 @@ metro = "1.4.5"
 sqldelight = "2.4.1"
 coroutines = "1.11.0"
 serialization = "1.11.0"
+# Local dates and times of day (rides, decision 0030).
+datetime = "0.8.0"
 # ktfmt, run by scripts/ktfmt (the only formatter).
 ktfmt-cli = "0.64"
 androidxActivity = "1.13.0"
@@ -84,6 +86,7 @@ drop-ui = { module = "com.r0adkll.drop:drop-ui", version.ref = "drop" }
 circuitx-gesture-navigation = { module = "com.slack.circuit:circuitx-gesture-navigation", version.ref = "circuit" }
 turbine = "app.cash.turbine:turbine:1.2.1"
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

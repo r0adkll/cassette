@@ -14,6 +14,7 @@ import dev.zacsweers.metro.Inject
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.withContext
 
@@ -66,6 +67,7 @@ class DatabaseDeveloperTools(
   private fun insertComponents(samples: List<Sample>, keyPrefix: String, seen: Long) {
     val bike = db.bikeQueries.lastInsertedId().executeAsOne()
     val hub = samples.firstOrNull { it.kind == ComponentKind.REAR_DERAILLEUR }?.key?.toLongOrNull()
+    val ids = mutableMapOf<ComponentKind, Long>()
     samples.forEach { c ->
       // Sample keys never match a real component, so capture can't attach to them, and loading
       // the sample never touches a bike the user added.
@@ -84,6 +86,7 @@ class DatabaseDeveloperTools(
         hub.takeIf { c.kind != ComponentKind.POWER_METER },
       )
       val component = db.componentQueries.lastInsertedId().executeAsOne()
+      ids[c.kind] = component
       // A month of daily reads before this one, so the charts and estimates have a history.
       for (days in HISTORY_DAYS downTo 0) {
         db.batterySampleQueries.insert(
@@ -96,6 +99,65 @@ class DatabaseDeveloperTools(
         )
       }
     }
+    insertRides(bike, seen, ids, samples)
+  }
+
+  /**
+   * A month of awake stretches (decision 0030): commutes and weekend rides, a drive on a car rack
+   * and a few minutes in the work stand, which aren't rides. The rear derailleur's count climbs to
+   * 12,324 today; the front derailleur says 2000 throughout, as the validation bike's does. Each
+   * ride also has the rear derailleur's battery at its start and end.
+   */
+  private fun insertRides(
+    bike: Long,
+    seen: Long,
+    ids: Map<ComponentKind, Long>,
+    samples: List<Sample>,
+  ) {
+    val rd = ids[ComponentKind.REAR_DERAILLEUR] ?: return
+    val rdSample = samples.first { it.kind == ComponentKind.REAR_DERAILLEUR }
+    val fd = ids[ComponentKind.FRONT_DERAILLEUR]
+    val pedals = ComponentKind.POWER_METER in ids
+    val stretches =
+      (HISTORY_DAYS downTo 1).mapNotNull { days -> SAMPLE_WEEK[days % 7]?.let { days to it } }
+    var count = SAMPLE_ACTUATIONS - stretches.sumOf { it.second.shifts }
+    for ((days, ride) in stretches) {
+      // Rides end a couple of hours before that day's reading.
+      val end = seen - days.days.inWholeMilliseconds - 2.hours.inWholeMilliseconds
+      val start = end - ride.minutes.minutes.inWholeMilliseconds
+      db.awakeStretchQueries.insert(bike, start, end, if (pedals && ride.pedalled) 1 else 0)
+      db.actuationSampleQueries.insert(rd, start + 30_000, count)
+      fd?.let { db.actuationSampleQueries.insert(it, start + 30_000, 2_000) }
+      count += ride.shifts
+      if (ride.drop > 0) {
+        // Ends at that day's level, starts no higher than the day before's (unless it was charged
+        // since), so the history stays a smooth line.
+        fun <T : Comparable<T>> capped(at: (Int) -> T, used: T): T =
+          if (at(days + 1) < at(days)) used else minOf(used, at(days + 1))
+        val readings =
+          listOf(
+            Triple(
+              start + 60_000,
+              rdSample.millivoltsAt(days) + ride.drop * 10,
+              rdSample.percentAt(days) + ride.drop,
+            ),
+            Triple(end, rdSample.millivoltsAt(days), rdSample.percentAt(days)),
+          )
+        for ((at, millivolts, percent) in readings) {
+          db.batterySampleQueries.insert(
+            rd,
+            at,
+            capped(rdSample::millivoltsAt, millivolts),
+            rdSample.percent?.let { capped(rdSample::percentAt, percent) },
+            rdSample.status?.name,
+            ReadMethod.Hub.name,
+          )
+        }
+      }
+    }
+    // Today's wake settles the last ride.
+    db.awakeStretchQueries.insert(bike, seen - 4.minutes.inWholeMilliseconds, seen, 0)
+    db.actuationSampleQueries.insert(rd, seen - 3.minutes.inWholeMilliseconds, count)
   }
 
   /**
@@ -209,6 +271,14 @@ class DatabaseDeveloperTools(
       true
     }
 
+  private class SampleStretch(
+    val minutes: Int,
+    val shifts: Long,
+    val pedalled: Boolean,
+    /** The rear derailleur's percentage points used on the ride. */
+    val drop: Int,
+  )
+
   private class Sample(
     val key: String,
     val kind: ComponentKind,
@@ -253,6 +323,23 @@ class DatabaseDeveloperTools(
     const val SAMPLE_KEY_PREFIX = "sample:"
     const val HISTORY_DAYS = 30
     const val CHARGED_DAYS_AGO = 12
+
+    /** The sample's count today: the validation bike's on 2026-10-16. */
+    const val SAMPLE_ACTUATIONS = 12_324L
+
+    /** A week of the sample's awake stretches, by days ago modulo 7. */
+    val SAMPLE_WEEK =
+      mapOf(
+        0 to SampleStretch(minutes = 152, shifts = 612, pedalled = true, drop = 3),
+        1 to SampleStretch(minutes = 46, shifts = 188, pedalled = true, drop = 1),
+        2 to SampleStretch(minutes = 41, shifts = 171, pedalled = true, drop = 1),
+        // On a car rack: awake an hour, no shifts, no crank.
+        3 to SampleStretch(minutes = 64, shifts = 0, pedalled = false, drop = 0),
+        4 to SampleStretch(minutes = 48, shifts = 204, pedalled = true, drop = 1),
+        // In the work stand: shifts, but only a few minutes awake.
+        5 to SampleStretch(minutes = 8, shifts = 46, pedalled = false, drop = 0),
+        6 to SampleStretch(minutes = 128, shifts = 498, pedalled = true, drop = 2),
+      )
 
     /** Names for random bikes, with their types; once they're all taken, "Test bike 4" and on. */
     val RANDOM_BIKES =

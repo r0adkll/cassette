@@ -109,7 +109,12 @@ internal object Fixtures {
       Row(0x83, SHOCK, 7_991),
     )
 
-  class Row(val deviceType: Int, val serial: Long, val millivolts: Int)
+  class Row(
+    val deviceType: Int,
+    val serial: Long,
+    val millivolts: Int,
+    val actuations: Long = 0,
+  )
 
   /** A battery table (`d9050003`) listing [rows], every one reporting ok. */
   fun batteryTable(hub: Long, vararg rows: Row): ByteArray {
@@ -123,6 +128,7 @@ internal object Fixtures {
       bytes.putU32(at + 3, row.serial)
       bytes[at + 7] = 3
       bytes.putU32(at + 8, row.millivolts.toLong())
+      bytes.putU32(at + 20, row.actuations)
     }
     return bytes
   }

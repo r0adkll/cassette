@@ -13,10 +13,10 @@ import com.r0adkll.cassette.bikes.summary.ComponentRowModel
 import com.r0adkll.cassette.bikes.ui.add.AddBikeStep
 import com.r0adkll.cassette.bikes.ui.add.AddBikeUi
 import com.r0adkll.cassette.bikes.ui.add.AddBikeUiState
-import com.r0adkll.cassette.bikes.ui.component.ComponentDetailModel
 import com.r0adkll.cassette.bikes.ui.component.ComponentUi
 import com.r0adkll.cassette.bikes.ui.component.ComponentUiState
 import com.r0adkll.cassette.bikes.ui.component.HistoryRange
+import com.r0adkll.cassette.bikes.ui.component.toModel
 import com.r0adkll.cassette.common.compose.LocalScreenLayout
 import com.r0adkll.cassette.common.compose.currentScreenLayout
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
@@ -85,28 +85,10 @@ class StoreRenderTest {
       trends = rows.associate { it.id to trendTo(if (it.code == "FD") 0.18f else it.level) },
     )
 
+  /** The rear derailleur with its shifts and rides (decision 0030). */
   private val component =
-    ComponentDetailModel(
-      bikeName = "Road bike",
-      name = "Rear derailleur",
-      value = "78%",
-      headline = "Good.",
-      source = "Reported by the hub, 2 min ago",
-      level = 0.78f,
-      tone = Good,
-      stats =
-        listOf(
-          "Voltage" to "7.87 V",
-          "Shifts" to "12,324",
-          "Firmware" to "2.55.8",
-          "Last read" to "2 min",
-        ),
-      range = HistoryRange.Month,
-      chart =
-        listOf(62, 58, 55, 51, 48, 44, 41, 37, 98, 97, 95, 93, 91, 89, 88, 86, 84, 83, 81, 80, 78)
-          .map { it / 100f },
-      chartCaption = "Charged 12 days ago",
-    )
+    RideFixtures.componentDetail(RideFixtures.rd, counts = true)
+      .toModel(HistoryRange.Month, RideFixtures.now, RideFixtures.zone)
 
   // Waking, not Found: the found step shows the hub's maker and serial.
   private val wake = AddBikeStep.Wake(38, bluetoothReady = true, showTips = false)
