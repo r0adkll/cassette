@@ -1,0 +1,28 @@
+New:
+- Rides: Cassette notices when the bike stays awake 10 minutes or more while you shift, drop or pedal, and keeps the ride with its time, length, shifts, drops and each component's battery before and after; no distance, speed or route
+- Rides panel on the bike screen with the last ride and this month's riding by day, opening every ride by month
+- Shifts over time: a rear derailleur's shifts or a dropper's drops as bars under the battery line, over 30 days, 90 days or a year, with counts since the last charge; history starts with this version
+- More than one AXS system per bike, each with its own hub, such as a mountain bike's dropper post and rear shock
+- Add a system in a bike's settings finds one the bike is missing without adding the bike again; components listed by system, and a system can be removed
+- Bike switcher at the top of the bike screen with two bikes or more, showing how many need charging and listing every bike with its status
+- Bike widget can prefer a component when small, switching to the one to charge once something is low ("Component" in its edit menu)
+- Apple Watch "Battery" complication, formerly "Weakest battery", can show any of each bike's components in its own colour
+- Diagnostics → Di2 check and Shimano Di2 in Live adverts, groundwork for future Di2 support; nothing Shimano shows on the bike screen yet
+- Diagnostics lists the last two weeks of awake stretches and why each isn't a ride; shared diagnostics say more about adding bikes, background scans and failed reads
+- Diagnostics → Developer → Add a random bike, for trying the app with several bikes
+
+Improved:
+- Battery chart on a time axis, with rides shaded behind it over 30 days
+- Battery pack percentage follows SRAM's from full to empty
+- iPhone Duo: top-bar buttons in the vertical bar, bikes as its first button with a badge counting those to charge, and the bike screen splits at the fold when half open
+- Every iPad held sideways lists bikes on the left; on iPad and open foldables, bike chips stay in the top bar while scrolling and every Add bike step splits in two
+- Bike chips in Liquid Glass
+- Short, narrow windows keep the phone layout with room for labels and show the bike screen as a dashboard
+- AXS controller now called that instead of Reverb controller
+
+Fixed:
+- Battery pack at 0 % shows Charge instead of unknown
+- Adding a bike names the right hub component instead of always the rear derailleur
+- Components that count nothing, such as AXS controllers, pods and forks, show shifts as "—" instead of 0
+- A component's model no longer changes to a wrong number
+- Layout on iPad and open foldables, and Diagnostics hub tables, badges and ride test names

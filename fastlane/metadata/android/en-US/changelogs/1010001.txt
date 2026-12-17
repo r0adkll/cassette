@@ -1,0 +1,12 @@
+New:
+- Rides: when, how long, shifts, drops, battery before and after
+- Shift and dropper counts charted over time
+- Bikes with several AXS systems; Add a system in bike settings
+- Bike switcher showing which bikes need charging
+- Widget and Wear OS complication can show a chosen component
+Improved:
+- Battery chart on a time axis with rides shaded
+- Battery pack percentage follows SRAM's
+- Foldable and tablet layouts
+Fixed:
+- Battery pack at 0 %, hub names, models and diagnostics

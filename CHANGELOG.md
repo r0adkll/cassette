@@ -7,6 +7,14 @@ All notable changes to Cassette are documented here. The format follows
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [1.1.0] - 2026-12-17
+
+### Added
+
 - Diagnostics → Live adverts also shows Shimano Di2 rear derailleurs, with a Shimano filter, and
   saves what they advertise to the diagnostics export. "Read battery" reads a derailleur's battery
   and model in one short connection. Diagnostics → Di2 check walks a Di2 rider through it (wake the
@@ -310,5 +318,6 @@ All notable changes to Cassette are documented here. The format follows
 - The dividers between Settings and Diagnostics rows sit midway between them; they hugged the row
   above.
 
-[Unreleased]: https://github.com/r0adkll/cassette/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/r0adkll/cassette/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/r0adkll/cassette/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/r0adkll/cassette/releases/tag/1.0.0
