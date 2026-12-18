@@ -100,6 +100,9 @@ platform :android do
         skip_upload_metadata: true,
         skip_upload_images: true,
         skip_upload_screenshots: true,
+        # When Play won't send an edit for review itself (after a rejection, say), supply would
+        # commit it unsent and carry on. Fail instead: send it from the Play Console by hand.
+        rescue_changes_not_sent_for_review: false,
         **credentials,
       )
     end

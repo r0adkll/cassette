@@ -1108,8 +1108,14 @@ def step_next_version(ui, version, watched, dry_run):
         warn(f"cassette.version stays {version} until its release builds")
         info(
             "if only Upload to Play failed, rerun it from the run's page (it skips a bundle Play "
-            "has already); a rerun of everything builds the tag again; for a fix that needs code, "
-            f"`gh release delete {version} --cleanup-tag`, fix main and run scripts/release again"
+            "has already); a rerun of everything builds the tag again"
+        )
+        info(
+            "for a fix that needs code: if neither bundle reached Play, "
+            f"`gh release delete {version} --cleanup-tag`, fix main and run scripts/release again; "
+            "once either is on Play, its version code is spent (a rerun would skip it and ship "
+            "the old build beside the new one), so `scripts/release bump`, fix main and release "
+            "the next version"
         )
         return
     bump_version(ui, version, None, dry_run)
