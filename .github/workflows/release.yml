@@ -1,14 +1,21 @@
 name: Release
 
-# The Play release bundles (decision 0019): the phone and Wear apps, signed with the upload key
+# The Play release (decision 0019): the phone and Wear bundles, signed with the upload key
 # (scripts/release-signing-wizard), their manifests and signatures checked, kept as artifacts with
-# their R8 mappings. scripts/release starts it by publishing a GitHub release; it also runs from the
-# Actions tab on a branch or tag. Uploading to Play waits for a service account, which needs the app
-# in the Play Console first.
+# their R8 mappings, then uploaded to Play by `fastlane android release`: the phone bundle to
+# production, the Wear bundle to wear:production, sent for review with the "What's new" scripts/release
+# wrote. The upload is its own job, so a failed one reruns without rebuilding. scripts/release
+# starts it by publishing a GitHub release. From the Actions tab it builds any branch or tag, and
+# uploads (only from a release tag) when asked to.
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to Play's production tracks, for review (needs a release tag as the ref)
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -25,9 +32,9 @@ jobs:
 
       # A release builds the version its tag names: the bundles' version codes come from it.
       - name: Check the version
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref_type == 'tag'
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           version="$(sed -n 's/^cassette\.version=//p' gradle.properties)"
           if [ "$version" != "${TAG#v}" ]; then
@@ -111,7 +118,7 @@ jobs:
             app/wear/build/outputs/bundle/release/wear-release.aab
           if-no-files-found: error
 
-      # To retrace stack traces from Play (and to upload to the Play Console with each release).
+      # To retrace stack traces from Play; the upload sends them to the Play Console too.
       - name: Upload the R8 mappings
         uses: actions/upload-artifact@v7
         with:
@@ -120,3 +127,65 @@ jobs:
             app/android/build/outputs/mapping/release/mapping.txt
             app/wear/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
+
+  play-upload:
+    name: Upload to Play
+    needs: play
+    if: github.event_name == 'release' || inputs.upload
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FASTLANE_VERSION: 2.241.1
+    steps:
+      # The version codes, notes and track come from the tag: a branch build never goes to Play.
+      - name: Check the ref
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Play uploads come from a release tag; run this on one (the Use workflow from list)."
+          exit 1
+
+      - name: Play service account
+        env:
+          KEY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$KEY_JSON" ]; then
+            echo "::error::No Play service account in the repository secrets: run scripts/play-wizard, then rerun this job."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Download the bundles
+        uses: actions/download-artifact@v7
+        with:
+          name: play-bundles
+          path: app
+
+      - name: Download the R8 mappings
+        uses: actions/download-artifact@v7
+        with:
+          name: play-r8-mappings
+          path: app
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      - name: Install fastlane
+        run: gem install fastlane --version "$FASTLANE_VERSION" --no-document
+
+      - name: Upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          FASTLANE_SKIP_UPDATE_CHECK: 'true'
+          FASTLANE_HIDE_CHANGELOG: 'true'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          fastlane android release "version:$version"
+          {
+            echo "## Google Play"
+            echo
+            echo "$version: the phone bundle to \`production\`, the Wear bundle to \`wear:production\`, sent for review."
+          } >> "$GITHUB_STEP_SUMMARY"

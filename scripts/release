@@ -16,7 +16,10 @@ The version released is `cassette.version` in gradle.properties, every app's ver
                  the App Store has no What's New for a first version
   4. Review      the GitHub release notes: pull requests merged since the last release, bots left out
   5. Publish     commit, push main and create the GitHub release and its tag, which starts the
-                 Release workflow (the Play bundles); CI's TestFlight job builds the same commit
+                 Release workflow: it builds the Play bundles and uploads them, the phone's to
+                 production and the Wear one to wear:production, sent for review (fastlane android
+                 release; scripts/play-wizard sets up its service account). CI's TestFlight job
+                 builds the same commit
   6. Next        move cassette.version on, so main's Drop and TestFlight builds stop carrying the
                  released version
 
@@ -1005,7 +1008,7 @@ def watch_release_workflow(version):
         return None
     watch = ["gh", "run", "watch", run_id, "--repo", REPO, "--exit-status"]
     if subprocess.run(watch, cwd=REPO_ROOT).returncode == 0:
-        ok("the Release workflow passed: the bundles are in its play-bundles artifact")
+        ok("the Release workflow passed: the phone and Wear bundles are on Play, sent for review")
         return True
     error(f"the Release workflow failed: {REPO_URL}/actions/runs/{run_id}")
     return False
@@ -1055,7 +1058,8 @@ def step_publish(ui, version, notes, dry_run):
     build = git("rev-list", "--count", "--first-parent", "HEAD")
     info(
         "Google Play: the Release workflow builds and checks the phone and Wear bundles from the "
-        f"tag; upload them from its play-bundles artifact, with the notes in {rel(PLAY_CHANGELOGS)}"
+        "tag, then uploads them to production and wear:production with the notes in "
+        f"{rel(PLAY_CHANGELOGS)}, sent for review"
     )
     info(f"App Store: CI's TestFlight job uploads this commit as {version} (build {build})")
 
@@ -1103,7 +1107,8 @@ def step_next_version(ui, version, watched, dry_run):
     if watched is False:
         warn(f"cassette.version stays {version} until its release builds")
         info(
-            "a rerun from the run's page builds the tag again; for a fix that needs code, "
+            "if only Upload to Play failed, rerun it from the run's page (it skips a bundle Play "
+            "has already); a rerun of everything builds the tag again; for a fix that needs code, "
             f"`gh release delete {version} --cleanup-tag`, fix main and run scripts/release again"
         )
         return

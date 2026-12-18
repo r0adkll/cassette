@@ -46,6 +46,16 @@ internal builds, and the stores are added beside it.
   GitHub release tagged with the bare version (`1.0.0`), which starts the Release workflow; CI's
   TestFlight job builds the same commit. Last, it moves `cassette.version` on (a `[skip ci]` commit),
   so main's Drop and TestFlight builds stop carrying the released version.
+- **Play uploads are automatic** (2026-12-17, after 1.1.0 went out by hand). The Release workflow's
+  Upload to Play job sends the bundles it built from the tag with `fastlane android release`: the
+  phone bundle to production and the Wear bundle to Wear's own track, `wear:production`, each
+  sent for review (status completed, full rollout) with its "What's new" and R8 mapping. It signs
+  in with a Play service account kept in Firebase's Cloud project, made by `scripts/play-wizard`
+  (the `PLAY_SERVICE_ACCOUNT_JSON` secret). Missing notes stop it before anything goes up, as
+  supply would otherwise fall back to `default.txt`. A bundle already on its track is skipped, so
+  a failed upload reruns on its own without a rebuild. Releases go straight to production and
+  into review: no testing track or draft step, so a tag goes to Play one way only. The App Store side still waits for a hand
+  submission of the TestFlight build.
 - **Store builds use Xcode 27.1** (2026-10-24). An app built with Xcode 26 runs letterboxed on the
   iPhone Duo; Xcode 27.1's builds fill both its screens and get the vertical bar, as the Duo
   screenshots show. CI's TestFlight job, whose build of the release commit is the one submitted,

@@ -7,6 +7,10 @@ All notable changes to Cassette are documented here. The format follows
 
 ### Added
 
+- [Android] The Release workflow uploads each release to Google Play itself: the phone bundle to
+  production and the Wear bundle to Wear's track, sent for review with their notes and R8 mappings
+  (`fastlane android release`). `scripts/play-wizard` sets up the Play service account it uses.
+
 ### Changed
 
 ### Fixed

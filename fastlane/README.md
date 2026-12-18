@@ -1,7 +1,12 @@
 # Store listings
 
 The Play and App Store listings, for fastlane's `supply` and `deliver`. `fastlane android listing` and
-`fastlane ios listing` upload the text and images only (see `Fastfile`). `fastlane ios privacy
+`fastlane ios listing` upload the text and images only (see `Fastfile`). `fastlane android release
+version:<x.y.z>` uploads a release's phone bundle to production and its Wear bundle to
+`wear:production`, sent for review, with their notes and R8 mappings, from the Gradle build outputs;
+the Release workflow runs it. Play's lanes sign in
+with the service account `scripts/play-wizard` makes: `~/.cassette/play-service-account.json` here,
+the `PLAY_SERVICE_ACCOUNT_JSON` secret on CI. `fastlane ios privacy
 username:<apple id>` uploads the App Store privacy answers from `app_privacy_details.json` (an Apple ID
 login: Apple has no API key route for them).
 
