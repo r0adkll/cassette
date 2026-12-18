@@ -1,19 +1,111 @@
-# Store listings only, for now: text and images, no builds (README.md here). The Play bundle and
-# App Store build lanes come with the release CI job.
+# The store listings (text and images), and Play's release upload, which the Release workflow runs
+# (decision 0019). The App Store's builds go up from CI's TestFlight job instead.
 
 # README.md here is ours: fastlane would rewrite it as a list of lanes on every run.
 skip_docs
+
+PLAY_PACKAGE = "com.r0adkll.cassette"
+PLAY_METADATA = "fastlane/metadata/android"
+
+# The Play service account (scripts/play-wizard). CI passes the key itself in
+# PLAY_SERVICE_ACCOUNT_JSON; locally it's the file the wizard saved, unless SUPPLY_JSON_KEY names
+# another.
+PLAY_KEY_FILE = File.expand_path("~/.cassette/play-service-account.json")
+
+def play_credentials
+  data = ENV["PLAY_SERVICE_ACCOUNT_JSON"].to_s
+  return { json_key_data: data } unless data.empty?
+  return {} unless ENV["SUPPLY_JSON_KEY"].to_s.empty?
+  return { json_key: PLAY_KEY_FILE } if File.exist?(PLAY_KEY_FILE)
+  UI.user_error!("No Play service account: run scripts/play-wizard")
+end
+
+# MMmmpp0F, as Versioning.kt's releaseVersionCode (and scripts/release's): F is 0 for the phone,
+# 1 for Wear.
+def release_version_code(version, form_factor_digit)
+  match = /\A(\d+)\.(\d+)\.(\d+)\z/.match(version.to_s)
+  UI.user_error!("'#{version}' isn't major.minor.patch") unless match
+  major, minor, patch = match.captures.map(&:to_i)
+  UI.user_error!("'#{version}': minor and patch must be under 100") if minor >= 100 || patch >= 100
+  ((major * 10_000 + minor * 100 + patch) * 100) + form_factor_digit
+end
 
 platform :android do
   desc "Uploads the Play listing (text and images) from metadata/android"
   lane :listing do
     upload_to_play_store(
-      package_name: "com.r0adkll.cassette",
-      metadata_path: "fastlane/metadata/android",
+      package_name: PLAY_PACKAGE,
+      metadata_path: PLAY_METADATA,
       skip_upload_aab: true,
       skip_upload_apk: true,
       skip_upload_changelogs: true,
+      **play_credentials,
     )
+  end
+
+  # Decision 0019: the phone bundle goes to production and the Wear bundle to Wear's own
+  # production track, both sent for review at full rollout, each with its "What's new" from
+  # metadata/android/en-US/changelogs/<version code>.txt (scripts/release writes them) and its R8
+  # mapping. Releases go nowhere else: no testing tracks, no drafts. A bundle already on its track
+  # is skipped, so a rerun after a half-done upload finishes the other one.
+  desc "Uploads a release's phone and Wear bundles to Play's production tracks, for review: version:<x.y.z>"
+  lane :release do |options|
+    version = options[:version]
+    UI.user_error!("version: is required, e.g. version:1.2.0") if version.to_s.empty?
+    root = File.expand_path("..", Dir.pwd) if File.basename(Dir.pwd) == "fastlane"
+    root ||= Dir.pwd
+
+    uploads = [
+      { name: "phone", digit: 0, module: "android", track: "production" },
+      { name: "Wear", digit: 1, module: "wear", track: "wear:production" },
+    ].map do |upload|
+      code = release_version_code(version, upload[:digit])
+      outputs = "app/#{upload[:module]}/build/outputs"
+      upload.merge(
+        code: code,
+        aab: "#{outputs}/bundle/release/#{upload[:module]}-release.aab",
+        mapping: "#{outputs}/mapping/release/mapping.txt",
+        notes: "#{PLAY_METADATA}/en-US/changelogs/#{code}.txt",
+      )
+    end
+
+    # Everything is checked before anything goes up. Supply would fall back to default.txt (the
+    # first release's notes) for missing notes, so they must be there.
+    uploads.each do |upload|
+      [:aab, :mapping, :notes].each do |file|
+        path = File.join(root, upload[file])
+        UI.user_error!("No #{upload[:name]} #{file} for #{version}: #{upload[file]}") unless File.exist?(path)
+      end
+    end
+    credentials = play_credentials
+
+    uploads.each do |upload|
+      on_track = google_play_track_version_codes(
+        package_name: PLAY_PACKAGE,
+        track: upload[:track],
+        **credentials,
+      )
+      if on_track.map(&:to_i).include?(upload[:code])
+        UI.important("#{upload[:name]}: #{upload[:code]} is on #{upload[:track]} already, skipped")
+        next
+      end
+      UI.message("#{upload[:name]}: #{upload[:code]} to #{upload[:track]}, for review")
+      upload_to_play_store(
+        package_name: PLAY_PACKAGE,
+        track: upload[:track],
+        release_status: "completed",
+        aab: File.join(root, upload[:aab]),
+        mapping: File.join(root, upload[:mapping]),
+        metadata_path: PLAY_METADATA,
+        skip_upload_metadata: true,
+        skip_upload_images: true,
+        skip_upload_screenshots: true,
+        # When Play won't send an edit for review itself (after a rejection, say), supply would
+        # commit it unsent and carry on. Fail instead: send it from the Play Console by hand.
+        rescue_changes_not_sent_for_review: false,
+        **credentials,
+      )
+    end
   end
 end
 

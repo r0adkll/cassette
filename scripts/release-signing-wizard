@@ -333,7 +333,7 @@ done
 
 # ── 6 ─────────────────────────────────────────────────────────────────────
 stage "GitHub secrets"
-say "CI needs these to sign the release bundles (the Play job comes later)."
+say "CI needs these to sign the release bundles the Release workflow uploads to Play."
 existing=$(gh secret list 2>/dev/null | awk '{print $1}' | grep -c '^CASSETTE_UPLOAD_' || true)
 if (( existing > 0 )) && ! confirm "The repo already has upload key secrets. Replace them?"; then
   note "Kept the existing secrets."

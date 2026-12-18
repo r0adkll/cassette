@@ -20,7 +20,9 @@ ported. Don't build new features on the POC.
   version. `--dry-run` changes nothing, `--skip-baseline` keeps the committed profiles, and
   `scripts/release bump` only moves the version on. Gradle's output goes to `build/release/*.log`.
 - The Release workflow (started by the GitHub release, or by hand) builds the Play bundles with the
-  upload key (`scripts/release-signing-wizard`). Locally: `set -a; source ~/.cassette/release.env; set +a`, then
+  upload key (`scripts/release-signing-wizard`) and uploads them (`fastlane android release`): the
+  phone's to production, the Wear one to `wear:production`, sent for review, with the service account
+  from `scripts/play-wizard`. A failed upload reruns on its own job. Locally: `set -a; source ~/.cassette/release.env; set +a`, then
   `./gradlew :app:android:bundleRelease :app:wear:bundleRelease`; `scripts/check-release-manifests`
   fails on network or install permissions and debug components in the release manifests.
 - App Store: `scripts/app-store-wizard` walks the first submission in 16 stages (the App Store Connect

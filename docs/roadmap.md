@@ -117,8 +117,10 @@ the repo on 2026-10-19. The release's decisions are in [0019](decisions/0019-sto
 - ~~Version codes~~: release's are `MMmmpp0F`, so the phone and Wear bundles never share one (#56, #57).
 - ~~AABs~~: the Release workflow (`.github/workflows/release.yml`, started by `scripts/release`'s GitHub
   release, or by hand) builds both bundles with
-  the upload key, checks them and keeps them with their R8 mappings. Still to do: the Play upload from
-  it (fastlane supply), once a service account exists.
+  the upload key, checks them and keeps them with their R8 mappings.
+- ~~Play upload~~: the Release workflow uploads both bundles (`fastlane android release`: production
+  and `wear:production`, sent for review) with a service account from `scripts/play-wizard`
+  (2026-12-17).
 - Play Console: the app, the Wear form factor opt-in, internal testing track first.
 - ~~Rebuild the release manifests and check them~~: `scripts/check-release-manifests`, run by the
   Release workflow. Neither app asks for `REQUEST_INSTALL_PACKAGES` or ships a debug component
