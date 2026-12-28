@@ -165,13 +165,14 @@ final class CassetteUITests: XCTestCase {
   // MARK: Helpers
 
   /// The permissions step's footer. Each card's chip also says Continue on iOS (App Review,
-  /// 5.1.1(iv)) and brings up the system prompt; the footer comes after them.
+  /// 5.1.1(iv)) and brings up the system prompt, so pick the lowest button: the footer, on a phone
+  /// and in a wide layout's right pane. XCUITest doesn't list matches in screen order.
   private func continueOnward(file: StaticString = #filePath, line: UInt = #line) {
-    let matches = app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label ==[c] %@", "Continue"))
+    let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Continue"))
     XCTAssertTrue(
       matches.firstMatch.waitForExistence(timeout: 10), "Expected Continue", file: file, line: line)
-    matches.element(boundBy: matches.count - 1).tap()
+    let footer = matches.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }
+    footer?.tap()
   }
 
   /// A button by its exact label: "Back" would otherwise match "background" in Diagnostics.
