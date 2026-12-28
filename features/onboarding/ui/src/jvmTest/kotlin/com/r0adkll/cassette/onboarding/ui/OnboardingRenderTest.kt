@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import com.r0adkll.cassette.common.compose.AppPermission
+import com.r0adkll.cassette.common.compose.AppPlatform
 import com.r0adkll.cassette.common.compose.FixedPermissionController
+import com.r0adkll.cassette.common.compose.LocalAppPlatform
 import com.r0adkll.cassette.common.compose.LocalPermissionController
 import com.r0adkll.cassette.common.compose.LocalScreenLayout
 import com.r0adkll.cassette.common.compose.PermissionState
@@ -46,6 +48,25 @@ class OnboardingRenderTest {
         PermissionsUi(PermissionsUiState {})
       }
       render(File(out, "onboarding-3-permissions-answered-$theme.png"), dark, answered) {
+        PermissionsUi(PermissionsUiState {})
+      }
+      // iOS: App Review wants Continue, not Allow, before the system prompt (5.1.1(iv)).
+      render(
+        File(out, "onboarding-2-permissions-ios-$theme.png"),
+        dark,
+        askable,
+        platform = AppPlatform.Ios,
+      ) {
+        PermissionsUi(PermissionsUiState {})
+      }
+      render(
+        File(out, "onboarding-tablet-permissions-ios-$theme.png"),
+        dark,
+        askable,
+        1180,
+        820,
+        platform = AppPlatform.Ios,
+      ) {
         PermissionsUi(PermissionsUiState {})
       }
       // Unfolded (decision 0014): the open fold splits at its hinge, a tablet down the middle.
@@ -98,6 +119,7 @@ class OnboardingRenderTest {
     permissions: FixedPermissionController,
     width: Int = 412,
     height: Int = 892,
+    platform: AppPlatform = AppPlatform.Android,
     content: @Composable () -> Unit,
   ) {
     val scene =
@@ -105,6 +127,7 @@ class OnboardingRenderTest {
         CassetteTheme(darkTheme = dark) {
           CompositionLocalProvider(
             LocalPermissionController provides permissions,
+            LocalAppPlatform provides platform,
             LocalScreenLayout provides currentScreenLayout(),
           ) {
             Box(Modifier.fillMaxSize().background(CassetteTheme.colors.background)) { content() }

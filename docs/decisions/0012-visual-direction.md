@@ -90,6 +90,8 @@ categories.
   one system prompt per tap; granted shows a green check and ALLOWED, blocked shows a Settings chip and a
   line in amber. Continue is always enabled. States are re-read when the app resumes, so a change made in
   system settings shows straight away.
+  On iOS the chip says Continue and the title "Two things to decide.": App Review (guideline
+  5.1.1(iv), December 2026) refuses an Allow button before the system prompt.
 - Two screens, then add bike. Rejected: A · Product hero, B · Everywhere, P2 · One button.
 
 ## App icon (iterations 7 and 8, approved 2026-10-17)

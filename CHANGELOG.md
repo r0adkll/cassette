@@ -13,6 +13,9 @@ All notable changes to Cassette are documented here. The format follows
 
 ### Changed
 
+- [iOS] Setting up, the Bluetooth and Notifications cards say Continue instead of Allow, under
+  "Two things to decide.": the choice is the system prompt's (App Review, guideline 5.1.1(iv)).
+
 ### Fixed
 
 ## [1.1.0] - 2026-12-17
