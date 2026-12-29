@@ -439,7 +439,7 @@ fun PermissionsUi(state: PermissionsUiState, modifier: Modifier = Modifier) {
         }
       },
     ) {
-      Text("Two things to allow.", style = CassetteTheme.type.display, color = colors.text)
+      Text(permissionsTitle(), style = CassetteTheme.type.display, color = colors.text)
       Text(
         "Cassette runs quietly in the background. These let it hear your bike and tell you when to charge.",
         style = CassetteTheme.type.body,
@@ -474,7 +474,7 @@ private fun LandscapePermissions(state: PermissionsUiState, modifier: Modifier =
           Kicker("Set up")
         }
         Spacer(Modifier.weight(1f))
-        Text("Two things to allow.", style = CassetteTheme.type.display, color = colors.text)
+        Text(permissionsTitle(), style = CassetteTheme.type.display, color = colors.text)
         Text(
           "Cassette runs quietly in the background. These let it hear your bike and tell you when to charge.",
           style = CassetteTheme.type.body,
@@ -530,7 +530,7 @@ internal fun WidePermissions(
         }
         Spacer(Modifier.weight(1f))
         Text(
-          "Two things to allow.",
+          permissionsTitle(),
           style = CassetteTheme.type.display.copy(fontSize = 80.sp, lineHeight = 0.88.em),
           color = colors.text,
         )
@@ -556,6 +556,28 @@ internal fun WidePermissions(
     hinge = hinge,
   )
 }
+
+/**
+ * The permissions step's title. App Review (guideline 5.1.1(iv), December 2026) refuses a screen
+ * before the system prompt that tells you to allow, so iOS leaves the choice open.
+ */
+@Composable
+private fun permissionsTitle(): String =
+  when (LocalAppPlatform.current) {
+    AppPlatform.Android -> "Two things to allow."
+    AppPlatform.Ios -> "Two things to decide."
+  }
+
+/**
+ * The chip that brings up the system prompt. On iOS it says Continue, as App Review asks: the
+ * choice is the prompt's, not ours.
+ */
+@Composable
+private fun askLabel(): String =
+  when (LocalAppPlatform.current) {
+    AppPlatform.Android -> "Allow"
+    AppPlatform.Ios -> "Continue"
+  }
 
 /** Where Cassette shows the batteries; iOS has no widgets yet (decision 0017). */
 @Composable
@@ -656,7 +678,7 @@ private fun PermissionCard(
             Icon(LucideIcons.Check, null, tint = colors.good, modifier = Modifier.size(16.dp))
             Text("ALLOWED", style = ChipText, color = colors.good)
           }
-        PermissionState.Askable -> Chip("Allow", primary = true, onClick = onAllow)
+        PermissionState.Askable -> Chip(askLabel(), primary = true, onClick = onAllow)
         PermissionState.Blocked ->
           Chip("Settings", primary = false, icon = LucideIcons.Settings, onClick = onSettings)
       }

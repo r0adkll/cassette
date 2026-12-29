@@ -21,7 +21,7 @@ final class CassetteUITests: XCTestCase {
     // Permissions: iOS calls it Bluetooth. Notifications stay unasked, for the Settings row below.
     expect("Bluetooth")
     shot("02-permissions")
-    tap("Continue")
+    continueOnward()
 
     // Add bike: no Bluetooth on the Simulator.
     expect("Wake your bike.")
@@ -96,7 +96,7 @@ final class CassetteUITests: XCTestCase {
     shot("t01-welcome")
     tap("Get started")
     expect("Bluetooth")
-    tap("Continue")
+    continueOnward()
     expect("Wake your bike.")
     shot("t02-add-bike")
     button("Close").tap()
@@ -163,6 +163,17 @@ final class CassetteUITests: XCTestCase {
   }
 
   // MARK: Helpers
+
+  /// The permissions step's footer. Each card's chip also says Continue on iOS (App Review,
+  /// 5.1.1(iv)) and brings up the system prompt, so pick the lowest button: the footer, on a phone
+  /// and in a wide layout's right pane. XCUITest doesn't list matches in screen order.
+  private func continueOnward(file: StaticString = #filePath, line: UInt = #line) {
+    let matches = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Continue"))
+    XCTAssertTrue(
+      matches.firstMatch.waitForExistence(timeout: 10), "Expected Continue", file: file, line: line)
+    let footer = matches.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }
+    footer?.tap()
+  }
 
   /// A button by its exact label: "Back" would otherwise match "background" in Diagnostics.
   private func button(_ label: String, file: StaticString = #filePath, line: UInt = #line)
