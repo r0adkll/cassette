@@ -15,6 +15,8 @@ All notable changes to Cassette are documented here. The format follows
 
 - [iOS] Setting up, the Bluetooth and Notifications cards say Continue instead of Allow, under
   "Two things to decide.": the choice is the system prompt's (App Review, guideline 5.1.1(iv)).
+- [iOS] On iPhone Duo, the bike and component screens' status colour runs to the edge of the screen,
+  under the vertical bar; the text and buttons in it stay clear.
 
 ### Fixed
 

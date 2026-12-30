@@ -17,6 +17,12 @@ Continue, Add bike's footer) pads the whole column, so the button always sits ab
 Coloured blocks that touch an edge (the welcome's red, the empty bike's and permissions' panels, the
 tabletop's halves) take their background first and pad inside it.
 
+The bike and component screens' status blocks do too, the component sheet's included (2026-12-29): their
+colour runs under a bar at the side, the iPhone Duo's vertical bar, and their text stays clear. The
+scroll column pads only above and below (`safeDrawingEnds()`), and what's in it pads its own sides
+(`safeDrawingSides()`), the block after its background. In a column that has padded its sides already,
+both do nothing.
+
 ## Panes
 
 A pane only pads by the bars at its own edges. `SplitPanes` does this for its two panes; the bike rail,

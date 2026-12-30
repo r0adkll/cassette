@@ -56,6 +56,8 @@ import com.r0adkll.cassette.common.compose.components.hasSystemActionBar
 import com.r0adkll.cassette.common.compose.currentTabletopHinge
 import com.r0adkll.cassette.common.compose.icons.LucideIcons
 import com.r0adkll.cassette.common.compose.isShortMediumWindow
+import com.r0adkll.cassette.common.compose.safeDrawingEnds
+import com.r0adkll.cassette.common.compose.safeDrawingSides
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
 import com.r0adkll.cassette.common.screens.BikeScreen
 import com.r0adkll.cassette.settings.api.Tip
@@ -107,11 +109,13 @@ fun BikeUi(state: BikeUiState, modifier: Modifier = Modifier) {
     return
   }
   Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The status block's colour runs under a bar at the side (the iPhone Duo's); its text and
+    // everything else stay clear of it.
     Column(
       Modifier.widthIn(max = MaxContentWidth)
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .safeDrawingPadding()
+        .safeDrawingEnds()
         .padding(vertical = 24.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -145,7 +149,7 @@ private class BikesControl(val open: Boolean, private val onOpenChange: (Boolean
 @Composable
 private fun Wordmark(state: BikeUiState) {
   Row(
-    Modifier.padding(horizontal = 20.dp).height(TopBarButtonSize),
+    Modifier.safeDrawingSides().padding(horizontal = 20.dp).height(TopBarButtonSize),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (!showsBikesPill(state)) Kicker("Cassette")
@@ -290,7 +294,10 @@ private fun LandscapePanes(state: BikeUiState.Loaded, bikes: BikesControl) {
 private fun LoadedBike(state: BikeUiState.Loaded) {
   BikeName(state)
   BikeStatus(state)
-  Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(
+    Modifier.safeDrawingSides().padding(horizontal = 20.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
     Components(state)
     Spacer(Modifier.height(10.dp))
     RefreshButton(state.refresh, onClick = { state.eventSink(BikeEvent.Refresh) })
@@ -316,7 +323,7 @@ private fun BikeName(state: BikeUiState.Loaded) {
     state.name,
     style = CassetteTheme.type.display.copy(fontSize = CassetteTheme.type.display.fontSize * 1.07f),
     color = CassetteTheme.colors.text,
-    modifier = Modifier.padding(horizontal = 20.dp),
+    modifier = Modifier.safeDrawingSides().padding(horizontal = 20.dp),
   )
 }
 
@@ -439,16 +446,16 @@ private fun EmptyBike(eventSink: (BikeEvent) -> Unit) {
     "No bike yet.",
     style = CassetteTheme.type.display,
     color = colors.text,
-    modifier = Modifier.padding(horizontal = 20.dp),
+    modifier = Modifier.safeDrawingSides().padding(horizontal = 20.dp),
   )
   Text(
     "Add your AXS bike: wake it, and Cassette finds the hub and every component.",
     style = CassetteTheme.type.body,
     color = colors.muted,
-    modifier = Modifier.padding(horizontal = 20.dp),
+    modifier = Modifier.safeDrawingSides().padding(horizontal = 20.dp),
   )
   Column(
-    Modifier.padding(horizontal = 20.dp),
+    Modifier.safeDrawingSides().padding(horizontal = 20.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     CassetteButton("Add bike", onClick = { eventSink(BikeEvent.AddBike) })
