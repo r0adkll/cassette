@@ -41,6 +41,8 @@ import com.r0adkll.cassette.common.compose.components.TopBarButtonSize
 import com.r0adkll.cassette.common.compose.components.TopBarNavigation
 import com.r0adkll.cassette.common.compose.components.ValueStatusBlock
 import com.r0adkll.cassette.common.compose.icons.LucideIcons
+import com.r0adkll.cassette.common.compose.safeDrawingEnds
+import com.r0adkll.cassette.common.compose.safeDrawingSides
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
 import com.r0adkll.cassette.common.screens.ComponentScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -56,7 +58,7 @@ fun ComponentUi(state: ComponentUiState, modifier: Modifier = Modifier) {
       modifier
         .fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .safeDrawingPadding()
+        .safeDrawingEnds()
         .padding(bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -69,17 +71,18 @@ fun ComponentUi(state: ComponentUiState, modifier: Modifier = Modifier) {
     return
   }
   Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The status block's colour runs under a bar at the side, as on the bike screen.
     Column(
       Modifier.widthIn(max = 480.dp)
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .safeDrawingPadding()
+        .safeDrawingEnds()
         .padding(vertical = 24.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       // The bike's name scrolls; Back floats over this row (iteration 14).
       Row(
-        Modifier.padding(horizontal = 20.dp).height(TopBarButtonSize),
+        Modifier.safeDrawingSides().padding(horizontal = 20.dp).height(TopBarButtonSize),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Spacer(Modifier.weight(1f))
@@ -110,7 +113,7 @@ private fun LandscapeComponent(state: ComponentUiState, modifier: Modifier = Mod
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           Row(
-            Modifier.padding(horizontal = 20.dp).height(TopBarButtonSize),
+            Modifier.safeDrawingSides().padding(horizontal = 20.dp).height(TopBarButtonSize),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Spacer(Modifier.weight(1f))
@@ -163,7 +166,7 @@ private fun DetailHeader(model: ComponentDetailModel, gutter: Dp = 20.dp) {
     model.name,
     style = CassetteTheme.type.title,
     color = CassetteTheme.colors.text,
-    modifier = Modifier.padding(horizontal = gutter),
+    modifier = Modifier.safeDrawingSides().padding(horizontal = gutter),
   )
   ValueStatusBlock(
     value = model.value,
@@ -184,7 +187,10 @@ private fun DetailBody(
 ) {
   val colors = CassetteTheme.colors
   val type = CassetteTheme.type
-  Column(Modifier.padding(horizontal = gutter), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(
+    Modifier.safeDrawingSides().padding(horizontal = gutter),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
     model.stats.chunked(3).forEach { row ->
       Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -77,6 +77,8 @@ import com.r0adkll.cassette.common.compose.components.TopBarNavigation
 import com.r0adkll.cassette.common.compose.components.WideStatusBlock
 import com.r0adkll.cassette.common.compose.endPane
 import com.r0adkll.cassette.common.compose.icons.LucideIcons
+import com.r0adkll.cassette.common.compose.safeDrawingEnds
+import com.r0adkll.cassette.common.compose.safeDrawingSides
 import com.r0adkll.cassette.common.compose.startPane
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
 import com.r0adkll.cassette.common.screens.ComponentScreen
@@ -123,10 +125,13 @@ private fun Dashboard(state: BikeUiState.Loaded, rail: Boolean) {
       Box(Modifier.width(1.dp).fillMaxHeight().background(CassetteTheme.colors.line))
     }
     Box(Modifier.weight(1f).fillMaxHeight().then(if (rail) Modifier.endPane() else Modifier)) {
+      // The status block's colour runs under a bar at the side (the iPhone Duo's); its text and
+      // everything else stay clear of it.
+      val sides = Modifier.safeDrawingSides().padding(horizontal = gutter)
       Column(
         Modifier.fillMaxSize()
           .verticalScroll(rememberScrollState())
-          .safeDrawingPadding()
+          .safeDrawingEnds()
           .padding(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
@@ -135,12 +140,12 @@ private fun Dashboard(state: BikeUiState.Loaded, rail: Boolean) {
             state.name,
             style = CassetteTheme.type.display,
             color = CassetteTheme.colors.text,
-            modifier = Modifier.padding(horizontal = gutter),
+            modifier = sides,
           )
         } else {
           // The wordmark scrolls; the bikes float in the top bar below.
           Box(
-            Modifier.padding(horizontal = gutter).height(TopBarButtonSize),
+            sides.height(TopBarButtonSize),
             contentAlignment = Alignment.CenterStart,
           ) {
             Kicker("Cassette")
@@ -164,17 +169,17 @@ private fun Dashboard(state: BikeUiState.Loaded, rail: Boolean) {
           state,
           columns = if (rail) 3 else 2,
           gap = if (rail) 12.dp else 10.dp,
-          modifier = Modifier.padding(horizontal = gutter),
+          modifier = sides,
         )
         state.rides?.let {
-          Box(Modifier.padding(horizontal = gutter)) {
+          Box(sides) {
             // The open fold's pane is too narrow for the tile's three columns.
             if (rail) WideRidesPanel(it, onClick = { sink(BikeEvent.OpenRides) })
             else RidesPanel(it, onClick = { sink(BikeEvent.OpenRides) })
           }
         }
         state.tip?.let { tip ->
-          Box(Modifier.padding(horizontal = gutter)) {
+          Box(sides) {
             TipPanel(
               tip,
               onAccept = { sink(BikeEvent.AcceptTip(tip)) },
@@ -386,7 +391,7 @@ private fun BoxScope.ComponentSheet(
 
   // The scrim and the sheet run under the system bars (decision 0016). The sheet pads its header
   // below the top bar and clear of the end one; the component scrolls under the bottom bar and pads
-  // its own content above it.
+  // its own content clear of it and the end one, which its status block's colour runs under.
   Box(Modifier.matchParentSize()) {
     if (!rail) {
       AnimatedVisibility(
@@ -425,13 +430,11 @@ private fun BoxScope.ComponentSheet(
           .clip(SheetShape)
           .background(colors.panel)
           .endPane()
-          .windowInsetsPadding(
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
-          )
+          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
           .padding(top = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
-        SheetHeader(state, id, Modifier.padding(horizontal = SheetGutter))
+        SheetHeader(state, id, Modifier.safeDrawingSides().padding(horizontal = SheetGutter))
         key(id) { Box(Modifier.weight(1f)) { content(id) } }
       }
     }

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.r0adkll.cassette.common.compose.icons.LucideIcons
+import com.r0adkll.cassette.common.compose.safeDrawingSides
 import com.r0adkll.cassette.common.compose.theme.CassetteTheme
 import com.r0adkll.cassette.common.compose.theme.StatusTone
 
@@ -69,7 +70,8 @@ private val LocalBlockContent = staticCompositionLocalOf { Color.Unspecified }
 
 /**
  * The full-width block under the bike name. Its colour is the status. Callers make it bleed to the
- * screen edges; [horizontalPadding] keeps its text aligned with the rest of the screen.
+ * screen edges; [horizontalPadding] keeps its text aligned with the rest of the screen, and its
+ * text clears any system bar at the sides that the caller hasn't padded by (decision 0016).
  * [titleDescription] is what screen readers say for the title, when it differs from the text.
  */
 @Composable
@@ -91,6 +93,7 @@ fun StatusBlock(
         .fillMaxWidth()
         .background(colors.container)
         .then(if (outline != null) Modifier.border(1.dp, outline) else Modifier)
+        .safeDrawingSides()
         .padding(horizontal = horizontalPadding, vertical = 18.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
@@ -151,6 +154,7 @@ fun WideStatusBlock(
         .height(IntrinsicSize.Min)
         .background(colors.container)
         .then(if (outline != null) Modifier.border(1.dp, outline) else Modifier)
+        .safeDrawingSides()
         .padding(horizontal = horizontalPadding, vertical = 20.dp),
     horizontalArrangement = Arrangement.spacedBy(24.dp),
   ) {
@@ -350,6 +354,7 @@ fun ValueStatusBlock(
         .fillMaxWidth()
         .background(colors.container)
         .then(if (outline != null) Modifier.border(1.dp, outline) else Modifier)
+        .safeDrawingSides()
         .padding(horizontal = horizontalPadding, vertical = 18.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
