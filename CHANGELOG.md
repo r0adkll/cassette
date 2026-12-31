@@ -20,6 +20,10 @@ All notable changes to Cassette are documented here. The format follows
 
 ### Fixed
 
+- [iOS] The Apple Watch's complications and Smart Stack card are back in the watch's pickers: 1.1.0's
+  list of components crashed the extension, so watchOS left Cassette out.
+- [iOS] The watch's face editor picks up bikes and components as they're added, renamed or removed.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
