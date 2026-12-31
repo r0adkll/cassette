@@ -69,6 +69,8 @@ final class PhoneLink: NSObject, ObservableObject {
       self.snapshot = snapshot
       SnapshotStore.save(data)
       WidgetCenter.shared.reloadAllTimelines()
+      // The face editor's list is made from the snapshot's bikes and components.
+      WidgetCenter.shared.invalidateConfigurationRecommendations()
     }
     if let json = context["refresh"] as? String, let data = json.data(using: .utf8),
       let refresh = try? JSONDecoder().decode(PhoneRefresh.self, from: data)

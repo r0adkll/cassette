@@ -82,13 +82,15 @@ struct BikeProvider: AppIntentTimelineProvider {
       + (snapshot?.bikes ?? []).map { (BikeEntity(id: String($0.id), name: $0.name), $0.name, $0) }
     return bikes.flatMap { entity, name, bike -> [AppIntentRecommendation<PickBike>] in
       guard components else {
-        return [AppIntentRecommendation(intent: PickBike(bike: entity), description: Text(name))]
+        return [AppIntentRecommendation(intent: PickBike(bike: entity), description: Text(verbatim: name))]
       }
       return ComponentEntity.choices(bike).map { choice in
         let code = bike?.current.components.first { $0.kind == choice.kind }?.code
+        // Verbatim: WidgetKit crashes on an interpolated Text here, and an extension that crashes
+        // while listing its choices is missing from every picker.
         return AppIntentRecommendation(
           intent: PickBike(bike: entity, component: choice),
-          description: Text("\(name) · \(choice.kind == nil ? "weakest" : code ?? choice.name)"))
+          description: Text(verbatim: "\(name) · \(choice.kind == nil ? "weakest" : code ?? choice.name)"))
       }
     }
   }
