@@ -1,0 +1,150 @@
+#!/usr/bin/env -S python3 -I
+"""Makes the development certificate CI's TestFlight job signs its archive with (decision 0017).
+
+    scripts/ci-signing-cert           makes the certificate if there's none (or it's about to
+                                      expire), then offers to set the GitHub secrets
+    scripts/ci-signing-cert --renew   makes a new one anyway
+
+Without it, Xcode makes a certificate on every run, since each runner starts with an empty keychain,
+until the account reaches Apple's limit and archiving fails. A certificate lasts a year. The key
+stays in ~/.cassette (0600), beside the App Store Connect key that scripts/app-store-wizard saved.
+"""
+import base64
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home() / ".cassette"
+API_KEY = HOME / "app-store-connect.json"
+KEY, CERT, P12, PASSWORD = (HOME / f"ci-signing.{x}" for x in ("key", "pem", "p12", "password"))
+API = "https://api.appstoreconnect.apple.com/v1/certificates"
+# macOS's own: a PKCS12 from Homebrew's OpenSSL 3 doesn't import with `security`.
+OPENSSL = "/usr/bin/openssl"
+MONTH = 30 * 86_400
+
+
+def openssl(*args, stdin=None, env=None):
+    return subprocess.run(
+        [OPENSSL, *args], input=stdin, env=env, stdout=subprocess.PIPE, check=True
+    ).stdout
+
+
+def write(path, data):
+    """Writes `data` readable only by you, never briefly by others."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(data)
+    path.chmod(0o600)
+
+
+def b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+
+def token():
+    """The App Store Connect API's JWT: ES256, so openssl's DER signature becomes r || s."""
+    config = json.loads(API_KEY.read_text())
+    now = int(time.time())
+    header = {"alg": "ES256", "kid": config["key_id"], "typ": "JWT"}
+    claims = {"iss": config["issuer_id"], "iat": now, "exp": now + 300, "aud": "appstoreconnect-v1"}
+    message = b".".join(b64url(json.dumps(x).encode()) for x in (header, claims))
+    pem = config["key"]
+    if config.get("is_key_content_base64"):
+        pem = base64.b64decode(pem).decode()
+    read, feed = os.pipe()
+    os.write(feed, pem.encode())
+    os.close(feed)
+    der = subprocess.run(
+        [OPENSSL, "dgst", "-sha256", "-sign", f"/dev/fd/{read}"],
+        input=message, stdout=subprocess.PIPE, check=True, pass_fds=[read],
+    ).stdout
+    os.close(read)
+    at, signature = 2, b""
+    for _ in range(2):
+        end = at + 2 + der[at + 1]
+        signature += int.from_bytes(der[at + 2 : end], "big").to_bytes(32, "big")
+        at = end
+    return (message + b"." + b64url(signature)).decode()
+
+
+def call(url, body=None):
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode() if body else None,
+        headers={"Authorization": f"Bearer {token()}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        sys.exit(f"App Store Connect said {error.code}: {error.read().decode()}")
+
+
+def usable():
+    """Whether the saved certificate is complete, good for a month and not revoked."""
+    if not all(path.exists() for path in (KEY, CERT, P12, PASSWORD)):
+        return False
+    check = [OPENSSL, "x509", "-in", CERT, "-noout", "-checkend", str(MONTH)]
+    if subprocess.run(check, stdout=subprocess.DEVNULL).returncode:
+        return False
+    serial = openssl("x509", "-in", CERT, "-noout", "-serial").decode().strip().split("=")[1]
+    listed = call(f"{API}?limit=200")["data"]
+    return any(int(x["attributes"]["serialNumber"], 16) == int(serial, 16) for x in listed)
+
+
+def package():
+    """The PKCS12 `security import` reads on the runner: the key, the certificate, a password."""
+    password = secrets.token_urlsafe(32)
+    write(PASSWORD, password.encode())
+    write(P12, openssl(
+        "pkcs12", "-export", "-inkey", KEY, "-in", CERT, "-name", "Cassette CI",
+        "-passout", "env:P12_PASSWORD", env={"P12_PASSWORD": password},
+    ))
+
+
+def create():
+    # In place only once Apple has signed it, so a failure leaves the old certificate usable.
+    key = openssl("genrsa", "2048")
+    new_key = KEY.with_suffix(".key.new")
+    write(new_key, key)
+    csr = openssl("req", "-new", "-key", new_key, "-subj", "/CN=Cassette CI").decode()
+    attributes = {"certificateType": "DEVELOPMENT", "csrContent": csr}
+    made = call(API, {"data": {"type": "certificates", "attributes": attributes}})["data"]
+    der = base64.b64decode(made["attributes"]["certificateContent"])
+    new_key.replace(KEY)
+    write(CERT, openssl("x509", "-inform", "DER", stdin=der))
+    package()
+    print(f"Made certificate {made['attributes']['serialNumber']}, "
+          f"good until {made['attributes']['expirationDate'][:10]}.")
+
+
+def yes(question):
+    return input(f"{question} [y/N] ").strip().lower().startswith("y")
+
+
+def main():
+    if not API_KEY.exists():
+        sys.exit(f"No {API_KEY}: run scripts/app-store-wizard's API key stages first.")
+    if "--renew" not in sys.argv[1:] and usable():
+        print(f"The certificate in {HOME} is still good.")
+    elif yes("Make a new Apple Development certificate for CI in your developer account?"):
+        create()
+    else:
+        sys.exit("Nothing was made.")
+    if yes("Set the repo's IOS_SIGNING_P12_BASE64 and IOS_SIGNING_P12_PASSWORD secrets?"):
+        values = {
+            "IOS_SIGNING_P12_BASE64": base64.b64encode(P12.read_bytes()),
+            "IOS_SIGNING_P12_PASSWORD": PASSWORD.read_bytes(),
+        }
+        for name, value in values.items():
+            subprocess.run(["gh", "secret", "set", name], input=value, check=True)
+        print("Set. The next push to main signs with it.")
+
+
+if __name__ == "__main__":
+    main()

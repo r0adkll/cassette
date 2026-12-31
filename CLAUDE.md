@@ -32,6 +32,10 @@ ported. Don't build new features on the POC.
   CI's API key signs only bundle IDs that are registered already: a new target's ID is registered
   from a Mac first (`xcodebuild -allowProvisioningUpdates` with Xcode's account and no key, as stage
   3 does), or the TestFlight job fails with "Authentication failed".
+- CI's signing certificate: `scripts/ci-signing-cert` makes the one the TestFlight job archives with
+  and sets its secrets; run it again when the job says it's expiring (yearly). Without it Xcode would
+  make one per run and fill the account ("Choose a certificate to revoke"). Certificates named
+  "Created via API" are CI's: the one in use is `~/.cassette/ci-signing.pem`.
 - `./gradlew :common:compose:jvmTest`: renders the gallery to `common/compose/build/gallery/*.png` in every
   status state, light and dark. Feature UI modules render their screens to `build/screens/` the same way
   (e.g. `:features:bikes:ui:jvmTest`). Use them to check UI without a device; CI uploads both.

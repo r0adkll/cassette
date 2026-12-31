@@ -323,6 +323,38 @@ jobs:
           mkdir -p app/ios/Cassette/Firebase
           echo "$CONFIG_BASE64" | base64 -d > app/ios/Cassette/Firebase/GoogleService-Info.plist
 
+      # The runner's keychain is empty, so without a certificate in it Xcode makes one on every run,
+      # until the account is full and archiving fails. scripts/ci-signing-cert makes these secrets.
+      - name: Signing certificate
+        if: steps.key.outputs.ready == 'true'
+        env:
+          P12_BASE64: ${{ secrets.IOS_SIGNING_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_SIGNING_P12_PASSWORD }}
+        run: |
+          if [ -z "$P12_BASE64" ]; then
+            echo "::error::No signing certificate: run scripts/ci-signing-cert."
+            exit 1
+          fi
+          p12="$RUNNER_TEMP/signing.p12"
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          echo "$P12_BASE64" | base64 -d > "$p12"
+          cert="$(/usr/bin/openssl pkcs12 -in "$p12" -passin env:P12_PASSWORD -nokeys)"
+          if ! /usr/bin/openssl x509 -noout -checkend 0 <<< "$cert"; then
+            echo "::error::The signing certificate has expired: run scripts/ci-signing-cert."
+            exit 1
+          elif ! /usr/bin/openssl x509 -noout -checkend 2592000 <<< "$cert"; then
+            echo "::warning::The signing certificate expires within 30 days: run scripts/ci-signing-cert."
+          fi
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          # Lets codesign use the key without a prompt.
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$p12"
+
       - name: Archive and upload
         if: steps.key.outputs.ready == 'true'
         env:
