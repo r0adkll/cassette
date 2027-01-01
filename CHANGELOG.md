@@ -7,6 +7,14 @@ All notable changes to Cassette are documented here. The format follows
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [1.1.1] - 2027-01-01
+
+### Added
+
 - [Android] The Release workflow uploads each release to Google Play itself: the phone bundle to
   production and the Wear bundle to Wear's track, sent for review with their notes and R8 mappings
   (`fastlane android release`). `scripts/play-wizard` sets up the Play service account it uses.
@@ -331,6 +339,7 @@ All notable changes to Cassette are documented here. The format follows
 - The dividers between Settings and Diagnostics rows sit midway between them; they hugged the row
   above.
 
-[Unreleased]: https://github.com/r0adkll/cassette/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/r0adkll/cassette/compare/1.1.1...HEAD
+[1.1.1]: https://github.com/r0adkll/cassette/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/r0adkll/cassette/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/r0adkll/cassette/releases/tag/1.0.0
